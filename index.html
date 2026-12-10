@@ -106,6 +106,12 @@ a.btn{text-decoration:none}
 .chip button{border:0;background:none;color:var(--muted);cursor:pointer;min-width:30px;min-height:30px}
 .ac{position:relative}
 .seg.small button{font-size:.82rem;padding:8px 6px}
+.pro>summary{cursor:pointer;color:var(--accent);font-weight:600;padding:6px 0;font-size:.9rem}
+.msheet textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;padding:10px;
+  font-family:inherit;font-size:.9rem;line-height:1.7;background:var(--bg);color:var(--ink);unicode-bidi:plaintext}
+.msg{white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px solid var(--line);border-radius:10px;
+  padding:10px;font-family:inherit;font-size:.85rem;line-height:1.6;margin:6px 0;max-height:220px;overflow:auto}
+.ltr{unicode-bidi:plaintext}
 .kv.picked{background:var(--bad-bg);border-radius:8px}
 .pickcard{border-radius:10px;border:1px solid var(--line);margin:4px 0}
 .pickcard.on{border-color:var(--accent);background:var(--ok-bg);color:var(--accent)}
@@ -312,12 +318,12 @@ b.up{color:var(--danger)}b.down{color:var(--accent)}
 <main id="view"></main>
 <nav class="tabs">
  <button data-v="paste" onclick="goMsg()"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 11h6M9 15h4"/></svg>رسالة</button>
- <button data-v="list" onclick="go('list')"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>السجل</button>
- <button data-v="items" onclick="go('items')"><svg viewBox="0 0 24 24"><path d="M6 8h12l1 12H5z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>المنتجات</button>
- <button data-v="prices" onclick="go('prices')"><svg viewBox="0 0 24 24"><path d="M20 12.5V5a1 1 0 0 0-1-1h-7.5L3 12.5 11.5 21 20 12.5z"/><circle cx="16" cy="8" r="1.4"/></svg>الأسعار</button>
- <button data-v="projects" onclick="go('projects')"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>المشاريع</button>
- <button data-v="stats" onclick="go('stats')"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>إحصائيات</button>
- <button data-v="settings" onclick="go('settings')"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>إعدادات</button>
+ <button data-v="list" onclick="goTab('list')"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>السجل</button>
+ <button data-v="items" onclick="goTab('items')"><svg viewBox="0 0 24 24"><path d="M6 8h12l1 12H5z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>المنتجات</button>
+ <button data-v="prices" onclick="goTab('prices')"><svg viewBox="0 0 24 24"><path d="M20 12.5V5a1 1 0 0 0-1-1h-7.5L3 12.5 11.5 21 20 12.5z"/><circle cx="16" cy="8" r="1.4"/></svg>الأسعار</button>
+ <button data-v="projects" onclick="goTab('projects')"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>المشاريع</button>
+ <button data-v="stats" onclick="goTab('stats')"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>إحصائيات</button>
+ <button data-v="settings" onclick="goTab('settings')"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>إعدادات</button>
 </nav>
 <div id="viewer" class="viewer" role="dialog" aria-label="عرض الصورة"></div>
 <div id="modal" class="modal" role="dialog"></div>
@@ -395,6 +401,14 @@ function detectCurrency(v){const s=norm(v);for(const [c,re] of CURS)if(re.test(s
 function parseAmount(v){const s=norm(v);const m=s.match(/(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?/);
   if(!m)return {amount:null,currency:detectCurrency(v)};
   return {amount:parseFloat(m[1].replace(/,/g,'')+(m[2]?'.'+m[2]:'')),currency:detectCurrency(v)};}
+/* مبلغ دولي: «21.00 QAR (21.66 SAR)» أو «135 QAR (139.03 SAR)»
+   المخصوم فعلاً هو اللي بالريال بين القوسين، والأجنبي يُحفظ كأصل للمبلغ */
+const FX_RE=/([\d,]+(?:\.\d+)?)\s*(usd|eur|aed|gbp|kwd|bhd|qar|omr|egp|دولار|يورو|درهم)\s*\(\s*([\d,]+(?:\.\d+)?)\s*(?:sar|sr|ريال|ر\.س)\s*\)/;
+function sarInParens(text){
+  const m=norm(text).match(FX_RE);if(!m)return null;
+  const f=parseFloat(m[1].replace(/,/g,'')),v=parseFloat(m[3].replace(/,/g,''));
+  if(!(f>0&&v>0))return null;
+  return {sar:v,foreign:f,currency:detectCurrency(m[2])||m[2].toUpperCase()};}
 const MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
 function dateCands(v){
   const s=norm(v);const res=[];
@@ -474,6 +488,10 @@ function analyze(text,force){
   return {kind:'review',draft:d};}
 function buildDraft(t,out,text,hash){
   const a=parseAmount(out.amount||'');if(!a.currency)a.currency=detectCurrency(text)||'SAR';
+  /* الرسالة فيها المبلغ الأجنبي ومقابله بالريال: الريال هو المخصوم مهما قالت الصيغة */
+  let orig=null;
+  const fx=sarInParens(text);
+  if(fx){orig={amount:fx.foreign,currency:fx.currency,rate:0,fromMsg:true};a.amount=fx.sar;a.currency='SAR';}
   let date=null,time=null;
   if(out.date){date=parseDate(out.date,t.dateOrder);time=parseTime(out.date);}
   if(out.time)time=parseTime(out.time)||time;
@@ -484,7 +502,7 @@ function buildDraft(t,out,text,hash){
   let me=methodRaw?matchMethod(methodRaw):null,methodFromText=false;
   /* ما فيه حقل وسيلة دفع، أو ما انعرف: ندوّر عليها في نص الرسالة كامل (مثل «شراء إنترنت») */
   if(!me){const mt=matchMethod(text);if(mt){me=mt;methodFromText=true;}}
-  return {id:null,bankId:t.bankId,type:t.type,tplId:t.id,amount:a.amount,currency:a.currency,
+  return {id:null,bankId:t.bankId,type:t.type,tplId:t.id,amount:a.amount,currency:a.currency,orig,
     merchantRaw:mraw,merchantClean:mm.clean,merchantStatus:mm.status,merchantName:mm.merchant?mm.merchant.name:mraw,
     matchedId:mm.merchant?mm.merchant.id:'',options:mm.options||[],
     category:mm.merchant?(mm.merchant.category||''):'',methodRaw,methodId:me?me.id:'',methodMatched:!!me,methodFromText,
@@ -495,10 +513,14 @@ function detectLast4(text){const n=norm(text);
   const res=[/(?:بطاقه|card|مدي|mada|visa|فيزا|ماستر|master)[^\d\n]{0,14}\*?\s*(\d{4})(?!\d)/,/\*+\s*(\d{4})(?!\d)/,/(?:ending|تنتهي)[^\d\n]{0,12}(\d{4})(?!\d)/];
   for(const r of res){const m=n.match(r);if(m)return m[1];}return '';}
 function cardInfo(t,out,text){
-  if(t.type!=='purchase')return {card:'',last4:''};
-  const last4=out.card?norm(out.card).replace(/\D/g,'').slice(-4):detectLast4(text);
+  if(t.type!=='purchase')return {card:'',last4:'',last4Auto:false};
+  let last4=out.card?norm(out.card).replace(/\D/g,'').slice(-4):detectLast4(text);
+  let auto=false;
+  /* البنك ما يكتب رقم البطاقة: إذا عنده بطاقة وحدة محفوظة، هي المقصودة غالباً */
+  if(!last4){const mine=(S.cards||[]).filter(c=>c.bankId===t.bankId);
+    if(mine.length===1){last4=mine[0].last4;auto=true;}}
   const known=last4&&(S.cards||[]).find(c=>c.bankId===t.bankId&&c.last4===last4);
-  return {last4,card:known&&known.type?known.type:((S.lastCards||{})[t.bankId]||'')};}
+  return {last4,last4Auto:auto,card:known&&known.type?known.type:((S.lastCards||{})[t.bankId]||'')};}
 
 /* ================= الواجهة ================= */
 const KEY='masrofi_v1';
@@ -604,9 +626,29 @@ const DAYS=['الأحد','الإثنين','الثلاثاء','الأربعاء',
 const dayLabel=d=>{const [y,m,dd]=d.split('-');return DAYS[new Date(d+'T00:00:00').getDay()]+' '+(+dd)+'/'+(+m)+'/'+y;};
 
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),2800);}
-function go(v){if(v!=='price'){if(typeof PDELON!=='undefined'&&PDELON){PDELON=false;PDEL=new Set();}if(typeof HDELID!=='undefined'&&HDELID){HDELID='';HDEL=new Set();}}VIEW=v;render();window.scrollTo(0,0);}
+/* كل شاشة داخلية تتبع تبويباً. نحفظ آخر شاشة لكل تبويب ونرجع لها */
+const TABOF={paste:'paste',teach:'paste',review:'paste',ignored:'paste',split:'paste',
+  list:'list',items:'items',prices:'prices',price:'prices',
+  projects:'projects',project:'projects',pick:'projects',
+  stats:'stats',cmp:'stats',settings:'settings',imp:'settings'};
+/* «أضف عمليات» للمشروع حالة مؤقتة، ما نرجع لها */
+const NOBACK=['pick'];
+const LASTV={};
+function goTab(tab){
+  /* أنت أصلاً داخل هذا التبويب؟ الضغطة ترجّعك لأوله */
+  if(TABOF[VIEW]===tab&&VIEW!==tab){LASTV[tab]=tab;go(tab);return;}
+  const v=LASTV[tab];
+  if(v&&v!==tab&&TABOF[v]===tab){go(v);return;}
+  go(tab);}
+function go(v){if(TABOF[v]&&!NOBACK.includes(v))LASTV[TABOF[v]]=v;
+  if(v!=='price'){if(typeof PDELON!=='undefined'&&PDELON){PDELON=false;PDEL=new Set();}if(typeof HDELID!=='undefined'&&HDELID){HDELID='';HDEL=new Set();}}VIEW=v;render();window.scrollTo(0,0);}
 /* زر تبويب «رسالة»: يرجعك لنفس الشاشة اللي كنت فيها (تحديد الأجزاء أو المراجعة) */
-function goMsg(){go(DRAFT&&!DRAFT.id?'review':(TEACH?'teach':'paste'));}
+function goMsg(){
+  /* تبويب الرسالة: إن كنت فيه رجّعك لأوله، وإلا رجّعك لآخر شاشة كنت فيها */
+  if(TABOF[VIEW]==='paste'&&VIEW!=='paste'){LASTV.paste='paste';go('paste');return;}
+  const v=LASTV.paste;
+  if(v&&v!=='paste'&&TABOF[v]==='paste'){go(v);return;}
+  go(DRAFT&&!DRAFT.id?'review':(TEACH?'teach':'paste'));}
 /* ===== 32: شاشة القفل ===== */
 let LOCKED=false,LOCKQ=false,LOCKERR='';
 function lockGate(){
@@ -634,7 +676,7 @@ function render(){
   if(LOCKED){lockGate();return;}
   const map={paste:vPaste,teach:vTeach,review:vReview,ignored:vIgnored,list:vList,stats:vStats,settings:vSettings,projects:vProjects,project:vProject,pick:vPick,items:vItems,imp:vImport,cmp:vCompare,split:vSplit,prices:vPrices,price:vPriceGroup};
   $('#view').innerHTML=(map[VIEW]||vPaste)();
-  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===VIEW||(b.dataset.v==='paste'&&['teach','review','ignored'].includes(VIEW))||(b.dataset.v==='projects'&&['project','pick'].includes(VIEW))||(b.dataset.v==='prices'&&VIEW==='price')));
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===(TABOF[VIEW]||VIEW)));
   const k=monthKey(isoDate(new Date()));const st=monthStats(k);
   $('#sub').innerHTML='صافي '+monthLabel(k)+': '+mon(st.net,'','head');
   if(VIEW==='teach')bindTeach();
@@ -658,7 +700,7 @@ function pasteClip(){
   const fallback=()=>{const el=$('#inp');if(el){el.focus();try{el.setSelectionRange(el.value.length,el.value.length);}catch(e){}}
     toast('المتصفح ما سمح بالقراءة من الحافظة. اضغط مطولاً في المربع واختر «لصق».');};
   if(!navigator.clipboard||!navigator.clipboard.readText){fallback();return;}
-  try{navigator.clipboard.readText().then(t=>{if(!t){fallback();return;}INP=t;$('#inp').value=t;toast('انلصقت الرسالة');}).catch(fallback);}catch(e){fallback();}}
+  try{navigator.clipboard.readText().then(t=>{if(!t){fallback();return;}INP=t;$('#inp').value=t;toast('لصقت الرسالة');}).catch(fallback);}catch(e){fallback();}}
 /* فصل الرسائل: السطر الفاضي أولاً، وإلا نبدأ مقطع جديد عند سطر يبدأ برسالة جديدة */
 const RE_AMT=/[\d,]+\.\d{2}|\d[\d,]*\s*(?:sar|sr|ريال|ر\.س|usd|aed)|(?:sar|sr|ريال|ر\.س|usd|aed)\s*[\d,]+/i;
 const RE_DAY=/\d{1,4}[-\/.]\d{1,2}[-\/.]\d{1,4}/;
@@ -749,7 +791,7 @@ function vIgnored(){return `<section class="block"><h2>رسالة ما تنسج�
 /* ---------------- تعليم قالب بنك ---------------- */
 function startTeach(text,type,tpl,dup){PICKF=null;
   TEACH={text,type:type||(tpl?tpl.type:'purchase'),bankId:tpl?tpl.bankId:(S.banks[0]?S.banks[0].id:'__new'),newBank:'',kw:'',
-    sel:tpl?extractPos(tpl,text):{},dateOrder:tpl?tpl.dateOrder:null,editTplId:tpl?tpl.id:null,dup};
+    sel:tpl?extractPos(tpl,text):{},dateOrder:tpl?tpl.dateOrder:null,editTplId:tpl?tpl.id:null,mode:'new',dup};
   LASTSEL=null;go('teach');}
 function tFields(){const f=[['amount','المبلغ',true],['merchant',TEACH.type==='transfer'?'المستلم':'اسم المحل',true],['method','وسيلة الدفع',false]];
   if(TEACH.type==='purchase')f.push(['card','رقم البطاقة',false]);return f.concat([['date','التاريخ',false],['time','الوقت',false]]);}
@@ -764,6 +806,12 @@ function vTeach(){
   <label class="fld">نوع العملية<select onchange="TEACH.type=this.value;render()">
     ${Object.entries(TYPES).map(([k,v])=>`<option value="${k}" ${k===T.type?'selected':''}>${v}</option>`).join('')}</select></label>
   <label class="fld">كلمة تميّز رسائل هذا البنك (اختياري)<input value="${h(T.kw)}" oninput="TEACH.kw=this.value" placeholder="مثل اسم البنك إذا كان مكتوب في الرسالة"></label>
+  ${T.editTplId?`<div class="fld">وين أحفظ طريقة القراءة؟<div class="seg">
+    <button class="${T.mode!=='replace'?'on':''}" onclick="TEACH.mode='new';render()">صيغة جديدة</button>
+    <button class="${T.mode==='replace'?'on':''}" onclick="TEACH.mode='replace';render()">بدّل الصيغة القديمة</button></div>
+    <p class="note">${T.mode==='replace'
+      ?'الصيغة القديمة بتنمسح، والرسائل اللي كانت تنقرأ فيها ممكن ما تنقرأ بعدها.'
+      :'الصيغة القديمة تبقى، وتنضاف هذي معها. البنك الواحد ممكن يرسل أشكال مختلفة (محلي، دولي، إنترنت) والتطبيق يختار الأنسب لكل رسالة.'}</p></div>`:''}
   </section>
   <section class="block"><h2>حدد الأجزاء</h2>
   <p class="note">اضغط زر الحقل (مثل «المبلغ»)، وبعدها اضغط ضغطة وحدة على قيمته داخل الرسالة، والتطبيق يحددها كاملة. وإذا التحديد ما ضبط، حدد بإصبعك يدوياً ثم اضغط زر الحقل.</p>
@@ -870,13 +918,26 @@ function teachSave(){
   if(bankId==='__new'){const ex=S.banks.find(b=>norm(b.name).trim()===norm(T.newBank).trim());
     if(ex)bankId=ex.id;else{const b={id:uid(),name:T.newBank.trim(),keywords:[]};S.banks.push(b);bankId=b.id;}}
   const bank=bankById(bankId);if(T.kw.trim()&&!bank.keywords.includes(T.kw.trim()))bank.keywords.push(T.kw.trim());
-  const tpl={id:T.editTplId||uid(),bankId,type:T.type,fields:computeDefs(T.text,T.sel),dateOrder:T.dateOrder,first:pat(norm(firstLine(T.text)))};
+  const replace=T.editTplId&&T.mode==='replace';
+  const tpl={id:replace?T.editTplId:uid(),bankId,type:T.type,fields:computeDefs(T.text,T.sel),dateOrder:T.dateOrder,
+    first:pat(norm(firstLine(T.text))),sample:firstLine(T.text).trim()};
+  /* نفس الصيغة بالضبط موجودة لهذا البنك؟ نحدّثها بدل ما نكررها */
+  const same=!replace&&S.templates.find(x=>x.bankId===bankId&&tplSig(x)===tplSig(tpl));
+  if(same)tpl.id=same.id;
   const i=S.templates.findIndex(x=>x.id===tpl.id);if(i>=0)S.templates[i]=tpl;else S.templates.push(tpl);
   save('حفظ صيغة رسائل '+bank.name);
   RETRO=retroCandidates(tpl);
   const r=extractWith(tpl,T.text);const n=norm(T.text);
   DRAFT=buildDraft(tpl,r.out,T.text,hashStr(n.replace(/\s+/g,' ')));DRAFT.dup=T.dup||S.txns.find(t=>t.hash===DRAFT.hash)||null;
-  if(DRAFT.id==null&&T.editId){DRAFT.id=T.editId;}
+  /* التعليم من عملية محفوظة: نعيد قراءة الرسالة، ونحافظ على كل اللي أضافه المستخدم */
+  if(T.editId){const old=S.txns.find(t=>t.id===T.editId);
+    if(old){DRAFT.id=old.id;DRAFT.dup=null;DRAFT.createdAt=old.createdAt;
+      Object.assign(DRAFT,{category:txCat(old),note:old.note?old.note:null,loc:old.loc||null,
+        images:(old.images||[]).slice(),cities:(old.cities||[]).slice(),
+        items:(old.items||[]).map(o=>Object.assign({},o)),projects:txProjects(old).slice(),
+        linkId:old.linkId||'',manual:!!old.manual});
+      if(!DRAFT.last4&&old.last4){DRAFT.last4=old.last4;DRAFT.card=old.card||DRAFT.card;DRAFT.last4Auto=false;}
+      if(!DRAFT.methodId&&old.methodId)DRAFT.methodId=old.methodId;}}
   toast('انحفظت صيغة '+bank.name);go('review');}
 
 /* ---------------- المراجعة قبل الحفظ ---------------- */
@@ -891,7 +952,7 @@ function vReview(){
   x+=`<div class="receipt"><div class="rtype ${D.type}">${TYPES[D.type]}${D.id?' · تعديل':''}</div>
   <div class="amtwrap"><input class="amt" inputmode="decimal" value="${D.amount??''}" onchange="DRAFT.amount=parseFloat(norm(this.value).replace(/,/g,''))">
   <select class="cur" onchange="DRAFT.currency=this.value">${['SAR','USD','EUR','AED','GBP','KWD','BHD','QAR','OMR','EGP'].map(c=>`<option ${c===D.currency?'selected':''}>${c}</option>`).join('')}</select></div>
-  <div class="row"><span>${D.bankId==='cash'?'المصدر':'البنك'}</span><select onchange="DRAFT.bankId=this.value">${(D.bankId==='cash'?[CASHSRC]:[]).concat(S.banks).map(b=>`<option value="${b.id}" ${b.id===D.bankId?'selected':''}>${h(b.name)}</option>`).join('')}</select></div>
+  <div class="row"><span>${D.bankId==='cash'?'المصدر':'البنك'}</span><select onchange="setBank(this.value)">${(D.bankId==='cash'?[CASHSRC]:[]).concat(S.banks).map(b=>`<option value="${b.id}" ${b.id===D.bankId?'selected':''}>${h(b.name)}</option>`).join('')}</select></div>
   <div class="row"><span>النوع</span><select onchange="DRAFT.type=this.value;render()">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}" ${k===D.type?'selected':''}>${v}</option>`).join('')}</select></div>
   <div class="row"><span>${isT?'المستلم':'المحل'}</span><div>
     ${exist&&!D.merchEdit?`<div class="lockname"><b>${h(exist.name)}</b><button class="pen" aria-label="تعديل اسم ${isT?'المستلم':'المحل'}" title="تعديل" onclick="editMerchName()">${PEN}</button></div>`:
@@ -912,7 +973,7 @@ function vReview(){
     <button class="btn small ghost" onclick="fxModal()">حوّل المبلغ إلى الريال</button>
     <div class="meta"><span class="raw">العمليات بغير الريال ما تدخل في صافي المصروف لين تحوّلها</span></div></div></div>`:''}
   ${(D.id&&isMoved(S.txns.find(t=>t.id===D.id)||{}))?`<div class="row"><span>محسوب في</span><div class="fixed">${dayLabel(effDate(S.txns.find(t=>t.id===D.id)))} (تاريخ الشراء المربوط)، ووصل ${dayLabel(D.date)}</div></div>`:''}
-  ${D.orig?`<div class="row"><span>أصل المبلغ</span><div class="fixed">${money(D.orig.amount,D.orig.currency)}${D.orig.rate?` · حُوّل بضرب ${D.orig.rate}`:' · أدخلته يدوياً'}</div></div>`:''}
+  ${D.orig?`<div class="row"><span>أصل المبلغ</span><div class="fixed">${money(D.orig.amount,D.orig.currency)}${D.orig.fromMsg?' · من رسالة البنك':(D.orig.rate?` · حُوّل بضرب ${D.orig.rate}`:' · أدخلته يدوياً')}</div></div>`:''}
   <div class="row"><span>التاريخ</span><div><input type="date" value="${D.date}" onchange="DRAFT.date=this.value;DRAFT.dateFromPaste=false;render()">
     ${D.dateFromPaste?'<div class="meta"><span class="badge sug">ما لقيت تاريخ في الرسالة، حطيت تاريخ اليوم</span></div>':''}
     ${dateHint(D.date)}</div></div>
@@ -983,9 +1044,157 @@ function itemsHtml(D){
       <button class="rest" title="باقي مبلغ العملية" aria-label="حط باقي مبلغ العملية" onclick="fillRest(${i})">باقي المبلغ</button></div>
     ${(it.cat||it.catOpen)?`<div class="irow3"><label>تصنيف المنتج<select onchange="setItemCat(${i},this.value)"><option value="">تصنيف العملية</option>
       ${S.categories.map(c=>`<option ${c===it.cat?'selected':''}>${h(c)}</option>`).join('')}<option value="__new">تصنيف جديد…</option></select></label></div>`:''}</div>`).join('')}
-  <button class="btn small ghost" onclick="DRAFT.items=(DRAFT.items||[]).concat([{name:'',qty:'',price:0,discount:false}]);render()">+ منتج</button>
-  <div class="remain ${tot>(+D.amount||0)?'bad':''}" id="remain">${remainText(tot,+D.amount||0)}</div>
+  <div class="actions"><button class="btn small ghost" onclick="DRAFT.items=(DRAFT.items||[]).concat([{name:'',qty:'',price:0,discount:false}]);render()">+ منتج</button>
+  <button class="btn small ghost" onclick="codeModal()">⎘ ألصق كود المنتجات</button></div>
+  <div class="remain ${overBy(tot,+D.amount||0)?'bad':''}" id="remain">${remainText(tot,+D.amount||0)}</div>
   ${splitNote(D)}</div>`;}
+/* ===== كود المنتجات: تنسخه من الشات وتلصقه هنا =====
+   السطر: الاسم | الكمية | سعر الحبة | التصنيف | خصم
+   والأربعة الأخيرة اختيارية. ويقبل كذلك صيغة JSON. */
+function numOf(v){
+  const t=norm(String(v==null?'':v)).replace(/[٬،,]/g,'').replace(/[^\d.]/g,'');
+  const n=parseFloat(t);return isFinite(n)?n:null;}
+function parseItemCode(raw){
+  const out=[],bad=[];
+  const txt=String(raw||'').trim();
+  if(!txt)return {out,bad};
+  /* صيغة JSON إن جات كذا */
+  const j=txt.indexOf('[');
+  if(j>=0&&txt.lastIndexOf(']')>j){
+    try{const arr=JSON.parse(txt.slice(j,txt.lastIndexOf(']')+1));
+      if(Array.isArray(arr)){
+        for(const o of arr){
+          if(!o||typeof o!=='object')continue;
+          const name=String(o.n||o.name||o.اسم||'').trim();
+          if(!name)continue;
+          out.push({name,qty:numOf(o.q!=null?o.q:(o.qty!=null?o.qty:o.الكمية)),
+            price:numOf(o.p!=null?o.p:(o.price!=null?o.price:o.السعر)),
+            cat:String(o.c||o.cat||o.التصنيف||'').trim(),
+            discount:!!(o.d||o.discount||o.خصم)});}
+        if(out.length)return finishCode(out,bad);}
+    }catch(e){}}
+  /* صيغة الأسطر */
+  for(const line of txt.split(/\r?\n/)){
+    const l=line.trim();
+    if(!l||l[0]==='#'||l[0]==='`')continue;
+    if(/^[-=_|\s]+$/.test(l))continue;
+    const parts=l.split(/\s*[|\t]\s*/);
+    if(parts.length<2){bad.push(l);continue;}
+    const name=parts[0].trim();
+    if(!name){bad.push(l);continue;}
+    const cat=(parts[3]||'').trim();
+    out.push({name,qty:numOf(parts[1]),price:numOf(parts[2]),cat,
+      discount:/خصم|عرض|disc/i.test(parts[4]||'')});}
+  return finishCode(out,bad);}
+function finishCode(out,bad){
+  const cats=[],drop=[];
+  for(const o of out){
+    o.qty=(o.qty==null||o.qty<=0)?1:o.qty;
+    o.price=(o.price==null||o.price<0)?0:o.price;
+    if(o.cat){
+      const hit=S.categories.find(c=>norm(c)===norm(o.cat));
+      if(hit){o.cat=hit;if(!cats.includes(hit))cats.push(hit);}
+      else{drop.push(o.cat);o.cat='';}}}
+  return {out,bad,cats,drop:[...new Set(drop)]};}
+let CODE='';
+/* الرسالة اللي يرسلها المستخدم مع صورة الفاتورة. تصنيفاته تنحط فيها عشان يرجع تصنيف يعرفه التطبيق */
+function aiPrompt(){
+  const cats=(S.categories||[]).filter(Boolean);
+  return `اقرأ صورة الفاتورة المرفقة واستخرج منها المنتجات فقط.
+
+الشكل المطلوب — سطر لكل منتج، وحقوله مفصولة بعلامة | بهذا الترتيب:
+الاسم | الكمية | سعر الحبة | التصنيف | خصم
+
+مثال للمخرجات:
+شطة | 1 | 4.00
+خيار | 0.5 | 10.00
+تمر خلاص | 2 | 12.50 | تمور
+ماء نوفا 40 حبة | 1 | 14.00 |  | خصم
+
+وشرح السطرين الأولين: الشطة حبة وحدة سعرها 4 فإجماليها 4. والخيار نصف كيلو
+وسعر الكيلو 10 فإجماليه 5 — فالمكتوب في حقل السعر هو سعر الكيلو لا الإجمالي.
+
+قواعد الحقول:
+1) الاسم: كما هو مكتوب في الفاتورة، بلا رقم صنف ولا باركود. وإذا كان بالإنجليزي اتركه بالإنجليزي.
+2) الكمية: رقم فقط. إن كان المنتج يُباع بالعدد فهي عدد الحبات، وإن كان يُباع بالوزن فهي الوزن نفسه بالكيلو (0.5 لنصف كيلو، 1.25 لكيلو وربع). وإذا ما فيه كمية اكتب 1.
+3) سعر الحبة: سعر الوحدة الواحدة — الحبة إن كان يُباع بالعدد، والكيلو إن كان يُباع بالوزن. ولا تكتب الإجمالي في هذا الحقل أبداً. وأغلب الفواتير فيها ثلاثة أعمدة: الكمية ثم سعر الوحدة ثم الإجمالي، فخذ عمود سعر الوحدة كما هو ولا تحسب شيئاً. وإذا كانت الفاتورة ما تكتب إلا الكمية والإجمالي، اقسم الإجمالي على الكمية واكتب الناتج بمنزلتين عشريتين.
+3ب) تحقق من كل سطر قبل ما تكتبه: الكمية × سعر الوحدة لازم تساوي الإجمالي المكتوب في الفاتورة. وإن ما تطابقت فأنت أخذت العمود الغلط، فراجعه.
+4) التصنيف: اختياري، وله خياران لا ثالث لهما: إما تصنيف منسوخ حرفياً من القائمة في آخر هذي الرسالة، وإما حقل فاضي. القائمة هي التصنيفات الوحيدة المسموحة، فلا تستخدم غيرها ولا تخترع تصنيفاً ولو كان أنسب، ولا تعدّل صيغة اسم التصنيف ولا تجمعه ولا تفرده. وإذا ما وجدت في القائمة ما يناسب المنتج فاترك الحقل فاضياً.
+5) خصم: اكتب كلمة «خصم» فقط إذا كان هذا المنتج عليه تخفيض في الفاتورة، وإلا اترك الحقل فاضياً.
+6) الحقول الأخيرة الفاضية تقدر تحذفها، فالسطر «صابون | 1 | 5.99» صحيح.
+
+ما لا يُكتب في الكود:
+- إجمالي الفاتورة والضريبة والمجموع قبل الضريبة والمبلغ المدفوع والباقي.
+- سطر الخصم المستقل: اطرحه من سعر منتجه وعلّم ذلك المنتج بـ«خصم»، ولا تكتبه سطراً لحاله.
+- رقم الفاتورة والتاريخ واسم الكاشير ونقاط الولاء وأكياس التسوق إن كانت مجانية.
+- لا تضيف منتجاً غير موجود في الصورة، ولا تخمّن سعراً غير مكتوب.
+
+إذا كان شي غير واضح:
+اكتب اسم المنتج وضع 0 مكان سعره، ثم نبّهني تحت الكود بسطر يذكر وش ما اتضح لك.
+
+إذا أرسلت أكثر من صورة فهي فاتورة واحدة طويلة، كمّلها في نفس الكود بلا تكرار.
+
+شكل الرد:
+صندوق كود واحد فيه الأسطر فقط، بلا عناوين ولا ترقيم ولا شرح داخله. وأي ملاحظة اكتبها تحت الصندوق لا داخله.${cats.length?`
+
+التصنيفات المسموحة — وهي الوحيدة، وأي تصنيف خارجها مرفوض:
+${cats.join('، ')}`:''}`;}
+async function copyPrompt(){
+  const t=aiPrompt();
+  try{await navigator.clipboard.writeText(t);toast('نسخت الرسالة، الصقها مع صورة الفاتورة');return;}
+  catch(e){}
+  const el=$('#promptBox');
+  if(el){const r=document.createRange();r.selectNodeContents(el);
+    const sel=window.getSelection();sel.removeAllRanges();sel.addRange(r);
+    try{document.execCommand('copy');toast('نسخت الرسالة');sel.removeAllRanges();return;}catch(e2){}}
+  toast('المتصفح ما سمح بالنسخ، حدد النص بإصبعك وانسخه');}
+function codeModal(){
+  const el=$('#modal');
+  const r=parseItemCode(CODE);
+  const tot=r.out.reduce((n,o)=>n+o.qty*o.price,0);
+  const amt=+DRAFT.amount||0;const over=overBy(tot,amt);
+  el.innerHTML=`<div class="msheet"><h2>كود المنتجات</h2>
+  <p class="note">صوّر الفاتورة وأرسلها للذكاء الاصطناعي مع الرسالة تحت، ثم الصق الكود اللي يرجع لك هنا.</p>
+  <details class="pro"><summary>الرسالة اللي ترسلها مع الصورة</summary>
+    <div class="actions"><button class="btn small" onclick="copyPrompt()">⎘ انسخ الرسالة</button></div>
+    <pre class="msg" id="promptBox">${h(aiPrompt())}</pre></details>
+  <p class="note">كل سطر في الكود منتج: <b>الاسم | الكمية | سعر الحبة</b>، ويقدر يزيد التصنيف وكلمة «خصم».</p>
+  <textarea id="codeBox" rows="6" placeholder="صابون | 1 | 5.99&#10;تمر خلاص | 2 | 12.50 | حلويات" oninput="CODE=this.value;codePreview()">${h(CODE)}</textarea>
+  <div class="actions"><button class="btn small ghost" onclick="codePaste()">الصق من الحافظة</button>
+  ${CODE?`<button class="btn small ghost" onclick="CODE='';codeModal()">مسح</button>`:''}</div>
+  <div id="codePrev">${codePrevHtml(r,tot,amt,over)}</div>
+  <button class="opt" ${r.out.length?'':'disabled'} onclick="codeApply(0)"><b>أضف للموجود</b><small>${(DRAFT.items||[]).length?'المنتجات الحالية ('+(DRAFT.items||[]).length+') تبقى وينضاف عليها':'ما فيه منتجات حالياً'}</small></button>
+  <button class="opt" ${r.out.length?'':'disabled'} onclick="codeApply(1)"><b>استبدل الكل</b><small>المنتجات الحالية تنحذف ويحل محلها اللي في الكود</small></button>
+  <button class="opt" onclick="closeModal()"><b>إلغاء</b><small>ما يتغير شي</small></button></div>`;
+  el.classList.add('on');}
+function codePrevHtml(r,tot,amt,over){
+  if(!CODE.trim())return '<p class="note">ما لصقت شي بعد.</p>';
+  if(!r.out.length)return '<p class="note bad">ما قدرت أقرأ ولا منتج. تأكد إن كل سطر فيه | بين الاسم والكمية والسعر.</p>';
+  return `<div class="fld">قرأت ${r.out.length===1?'منتجاً واحداً':r.out.length+' منتجات'}
+  ${r.out.map(o=>`<div class="kv"><span>${h(o.name)}${o.cat?' <span class="badge new">'+h(o.cat)+'</span>':''}${o.discount?' <span class="badge ok">خصم</span>':''}</span>
+    <b>${o.qty} × ${money(o.price)} = ${money(o.qty*o.price)}</b></div>`).join('')}
+  <div class="kv"><span><b>المجموع</b></span><b>${money(tot)}</b></div></div>
+  ${over?`<p class="note bad">المجموع أكبر من مبلغ العملية ${money(amt)} بـ ${money(over)}. راجع الأسعار قبل ما تضيف.</p>`
+    :(amt-tot>EPS?`<p class="note">المتبقي من مبلغ العملية ${money(amt-tot)}.</p>`:'<p class="note">يساوي مبلغ العملية بالضبط.</p>')}
+  ${r.bad.length?`<p class="note bad">${r.bad.length} سطر ما قدرت أقرأه: ${h(r.bad.slice(0,3).join(' ، '))}${r.bad.length>3?' …':''}</p>`:''}
+  ${r.drop.length?`<p class="note">تصنيفات في الكود مب موجودة عندك فتجاهلتها: ${h(r.drop.join('، '))}. أضفها من الإعدادات ثم أعد اللصق، أو حددها بـ ⋮ بعد الإضافة.</p>`:''}`;}
+function codePreview(){
+  const r=parseItemCode(CODE);
+  const tot=r.out.reduce((n,o)=>n+o.qty*o.price,0);
+  const amt=+DRAFT.amount||0;
+  const el=$('#codePrev');if(el)el.innerHTML=codePrevHtml(r,tot,amt,overBy(tot,amt));
+  document.querySelectorAll('.msheet .opt').forEach((b,i)=>{if(i<2)b.disabled=!r.out.length;});}
+async function codePaste(){
+  try{const t=await navigator.clipboard.readText();
+    if(!t){toast('الحافظة فاضية');return;}
+    CODE=t;codeModal();}
+  catch(e){toast('المتصفح ما سمح بقراءة الحافظة، الصق بإصبعك في الخانة');}}
+function codeApply(replace){
+  const r=parseItemCode(CODE);if(!r.out.length)return;
+  const add=r.out.map(o=>({name:o.name,qty:o.qty,price:+o.price.toFixed(4),discount:!!o.discount,cat:o.cat||''}));
+  DRAFT.items=replace?add:(DRAFT.items||[]).filter(i=>(i.name||'').trim()||+i.price).concat(add);
+  DRAFT.itemsOpen=true;CODE='';closeModal();
+  toast(replace?'استبدلت المنتجات':'أضفت '+add.length+' منتج');render();}
 /* شرح للمستخدم وش يصير لما يصنّف منتجاً داخل العملية */
 function splitNote(D){
   const its=(D.items||[]).filter(i=>i&&i.cat);if(!its.length)return '';
@@ -1023,10 +1232,17 @@ function fillRest(i){const D=DRAFT;const others=(D.items||[]).reduce((n,it,k)=>k
   if(rest<=0){toast('ما بقي شي من مبلغ العملية');return;}
   const it=D.items[i];if(it.qty===''||it.qty==null||!+it.qty)it.qty=1;
   it.price=+(rest/(+it.qty||1)).toFixed(4);render();}
-function remainText(tot,amt){const rem=amt-tot;
-  return rem<0?`مجموع المنتجات ${money(tot)} أكبر من مبلغ العملية ${money(amt)} بـ ${money(-rem)}`:`مجموع المنتجات ${money(tot)}، والمتبقي من مبلغ العملية ${money(rem)}`;}
+/* فروق الكسور العشرية تخلي 114.97 تطلع أكبر من 114.97. أي فرق أقل من نصف هللة = تساوي */
+const EPS=0.005;
+const overBy=(tot,amt)=>(tot-amt>EPS)?tot-amt:0;
+function remainText(tot,amt){
+  const over=overBy(tot,amt);
+  if(over)return `مجموع المنتجات ${money(tot)} أكبر من مبلغ العملية ${money(amt)} بـ ${money(over)}`;
+  const rem=amt-tot;
+  if(rem<=EPS)return `مجموع المنتجات ${money(tot)}، ويساوي مبلغ العملية بالضبط`;
+  return `مجموع المنتجات ${money(tot)}، والمتبقي من مبلغ العملية ${money(rem)}`;}
 function updRemain(){const el=$('#remain');if(!el)return;const tot=itemsTotal(DRAFT.items);const amt=+DRAFT.amount||0;
-  el.textContent=remainText(tot,amt);el.classList.toggle('bad',tot>amt);}
+  el.textContent=remainText(tot,amt);el.classList.toggle('bad',!!overBy(tot,amt));}
 function locUrl(l){return l.url||('https://www.google.com/maps?q='+l.lat+','+l.lng);}
 function extrasHtml(D){
   let x=`<div class="extras">`;
@@ -1073,15 +1289,22 @@ function cardRow(D){
   return `<div class="row"><span>البطاقة</span><div>${picker}<div class="two">
     <input id="l4" inputmode="numeric" maxlength="4" placeholder="آخر ٤ أرقام" value="${h(D.last4||'')}" onchange="setLast4(this.value)">
     <select onchange="DRAFT.card=this.value;render()"><option value="">نوع البطاقة</option>${Object.entries(CARDS).map(([k,l])=>`<option value="${k}" ${k===D.card?'selected':''}>${l}</option>`).join('')}</select></div>
-    <div class="meta">${!D.last4?'<span class="raw">ما لقيت رقم البطاقة في الرسالة</span>':known?(known.type&&known.type!==D.card&&D.card?'<span class="badge sug">بيتغير نوع هذي البطاقة المحفوظ</span>':'<span class="badge ok">بطاقة محفوظة</span>'):'<span class="badge new">بطاقة جديدة، حدد نوعها مرة وحدة</span>'}</div></div></div>`;}
-function setLast4(v){const d=norm(v).replace(/\D/g,'').slice(-4);DRAFT.last4=d;const k=d&&cardByNum(DRAFT.bankId,d);if(k&&k.type)DRAFT.card=k.type;render();}
+    <div class="meta">${D.last4Auto?'<span class="badge sug">الرسالة ما فيها رقم بطاقة، حطيت بطاقة البنك الوحيدة</span>':!D.last4?'<span class="raw">ما لقيت رقم البطاقة في الرسالة</span>':known?(known.type&&known.type!==D.card&&D.card?'<span class="badge sug">بيتغير نوع هذي البطاقة المحفوظ</span>':'<span class="badge ok">بطاقة محفوظة</span>'):'<span class="badge new">بطاقة جديدة، حدد نوعها مرة وحدة</span>'}</div></div></div>`;}
+function setLast4(v){const d=norm(v).replace(/\D/g,'').slice(-4);DRAFT.last4=d;DRAFT.last4Auto=false;const k=d&&cardByNum(DRAFT.bankId,d);if(k&&k.type)DRAFT.card=k.type;render();}
 /* اختيار بطاقة محفوظة: البطاقة تخص بنكاً، فيصير هو مصدر العملية */
+/* تغيير البنك يلغي البطاقة المقترحة ويعيد الاقتراح للبنك الجديد */
+function setBank(v){
+  DRAFT.bankId=v;
+  if(DRAFT.last4Auto){DRAFT.last4='';DRAFT.last4Auto=false;
+    const mine=(S.cards||[]).filter(c=>c.bankId===v);
+    if(mine.length===1){DRAFT.last4=mine[0].last4;DRAFT.card=mine[0].type||DRAFT.card;DRAFT.last4Auto=true;}}
+  render();}
 function pickCard(id){
   const c=S.cards.find(x=>x.id===id);if(!c)return;
   syncInput('#l4',c.last4);
-  DRAFT.last4=c.last4;DRAFT.card=c.type||'';DRAFT.bankId=c.bankId;
+  DRAFT.last4Auto=false;DRAFT.last4=c.last4;DRAFT.card=c.type||'';DRAFT.bankId=c.bankId;
   const bk=bankById(c.bankId);toast(bk?('صارت على '+bk.name):'انحفظت البطاقة');render();}
-function clearCard(){syncInput('#l4','');DRAFT.last4='';DRAFT.card='';render();}
+function clearCard(){syncInput('#l4','');DRAFT.last4='';DRAFT.card='';DRAFT.last4Auto=false;render();}
 function newCard(){
   const l4=ask('آخر ٤ أرقام من البطاقة');if(l4===null)return;
   const d=norm(l4).replace(/\D/g,'').slice(-4);
@@ -1104,7 +1327,7 @@ function newCard3(l4,bankId,type){
   if(!c){c={id:uid(),bankId,last4:l4,type:type||''};S.cards.push(c);}
   else if(type)c.type=type;
   syncInput('#l4',l4);
-  DRAFT.last4=l4;DRAFT.card=c.type||'';DRAFT.bankId=bankId;
+  DRAFT.last4Auto=false;DRAFT.last4=l4;DRAFT.card=c.type||'';DRAFT.bankId=bankId;
   save('إضافة بطاقة •••• '+l4);closeModal();toast('انحفظت البطاقة');render();}
 const TRANSFER_METHOD='تحويل صادر';
 function methodByName(n){const k=norm(n).trim();return S.methods.find(m=>norm(m.name).trim()===k);}
@@ -1326,7 +1549,57 @@ function acPick(id){const m=merchantById(id);if(!m)return;
   DRAFT.catTouched=false;DRAFT.ownTouched=false;DRAFT.merchantStatus='picked';setMerchant(m.name);}
 function setCat(v){if(v==='__new'){const n=(prompt('اسم التصنيف الجديد')||'').trim();if(!n){render();return;}if(!S.categories.includes(n))S.categories.push(n);save('إضافة تصنيف '+n);v=n;}DRAFT.category=v;DRAFT.catTouched=true;render();}
 function setMethod(v){if(v==='__new'){const n=(prompt('اسم وسيلة الدفع')||'').trim();if(!n){render();return;}const m={id:uid(),name:n,syns:[]};S.methods.push(m);save('إضافة وسيلة دفع '+n);v=m.id;}DRAFT.methodId=v;render();}
-function fixTemplate(){const tpl=S.templates.find(t=>t.id===DRAFT.tplId);const editId=DRAFT.id;startTeach(DRAFT.text,DRAFT.type,tpl||null,DRAFT.dup);TEACH.editId=editId;if(!tpl)TEACH.bankId=DRAFT.bankId||TEACH.bankId;}
+/* مثال الصيغة: أول سطر من رسالتها. للصيغ القديمة اللي ما معها مثال، ناخذ أحدث عملية انقرأت بها */
+function tplSample(t){
+  if(t.sample)return t.sample;
+  const x=S.txns.filter(o=>o.tplId===t.id&&o.text).sort((a,b)=>b.createdAt-a.createdAt)[0];
+  return x?firstLine(x.text).trim():'';}
+/* استعراض الصيغة: أحدث رسالة انقرأت بها، ووش أخذت كل خانة منها */
+function tplShow(id){
+  const t=S.templates.find(x=>x.id===id);if(!t)return;
+  const tx=S.txns.filter(o=>o.tplId===id&&o.text).sort((a,b)=>b.createdAt-a.createdAt)[0];
+  const txt=tx?tx.text:'';
+  const r=txt?extractWith(t,txt):null;
+  const b=bankById(t.bankId);
+  const el=$('#modal');
+  const rows=Object.keys(t.fields||{}).map(f=>{
+    const v=r?(r.out[f]||''):'';
+    return `<div class="kv"><span>${FLABEL[f]||f}</span><b class="ltr">${v?h(v):'<span class="raw">ما قرأت شي</span>'}</b></div>`;}).join('');
+  el.innerHTML=`<div class="msheet"><h2>${h(b?b.name:'بنك محذوف')} — ${TYPES[t.type]}</h2>
+  ${txt?`<p class="note">هذي أحدث رسالة انقرأت بهذي الصيغة، وتحتها وش أخذت كل خانة منها.</p>
+    <pre class="msg">${h(txt)}</pre>
+    <div class="fld">القراءة${rows}</div>
+    ${t.dateOrder?`<p class="note">ترتيب التاريخ المحفوظ: ${t.dateOrder==='DMY'?'يوم/شهر/سنة':t.dateOrder==='MDY'?'شهر/يوم/سنة':'سنة/شهر/يوم'}</p>`:''}`
+  :`<p class="note">ما فيه عملية محفوظة انقرأت بهذي الصيغة، فما أقدر أوريك قراءتها على رسالة حقيقية.</p>
+    ${t.sample?`<div class="fld">أول سطر من رسالتها<pre class="msg">${h(t.sample)}</pre></div>`:''}
+    <div class="fld">الخانات المحفوظة${Object.keys(t.fields||{}).map(f=>`<div class="kv"><span>${FLABEL[f]||f}</span><b>محفوظة</b></div>`).join('')}</div>`}
+  <button class="opt" onclick="closeModal()"><b>تمام</b></button></div>`;
+  el.classList.add('on');}
+function moveTpl(id){
+  const t=S.templates.find(x=>x.id===id);if(!t)return;
+  const others=S.banks.filter(b=>b.id!==t.bankId);
+  if(!others.length){toast('ما عندك بنك ثاني تنقلها له');return;}
+  const el=$('#modal');
+  el.innerHTML=`<div class="msheet"><h2>نقل الصيغة</h2>
+  <p class="note">${h(tplSample(t)||TYPES[t.type])}</p>
+  ${others.map(b=>`<button class="opt" onclick="moveTpl2('${id}','${b.id}')"><b>${h(b.name)}</b></button>`).join('')}
+  <button class="opt" onclick="closeModal()"><b>إلغاء</b><small>ما يتغير شي</small></button></div>`;
+  el.classList.add('on');}
+function moveTpl2(id,bankId){
+  const t=S.templates.find(x=>x.id===id);const b=bankById(bankId);if(!t||!b)return;
+  if(!confirm(`تنقل هذي الصيغة إلى «${b.name}»؟ الرسائل الجاية بهذا الشكل بتنقرأ على ${b.name}، والعمليات المحفوظة ما تتغير.`))return;
+  t.bankId=bankId;save('نقل صيغة إلى '+b.name);closeModal();render();}
+function fixTemplate(){
+  const D=DRAFT;
+  /* الصيغة اللي تقرأ الرسالة الحين أدق من المحفوظة مع العملية، لأن الصيغ تتعدل وتنتقل */
+  const r=analyze(D.text,true);
+  const cur=r.kind==='review'?S.templates.find(t=>t.id===r.draft.tplId):null;
+  const tpl=cur||S.templates.find(t=>t.id===D.tplId)||null;
+  const editId=D.id;
+  startTeach(D.text,D.type,tpl,D.dup);
+  TEACH.editId=editId;
+  TEACH.bankId=D.bankId||TEACH.bankId;   /* البنك من العملية نفسها */
+  TEACH.mode='new';}
 /* التصنيف محفوظ مع كل عملية. إذا اخترت تصنيف يختلف عن تصنيف المحل، نسألك وين يطبق */
 const txCat=t=>{if(t.category!==undefined)return t.category||'';const m=merchantById(t.merchantId);return (m&&m.category)||'';};
 function freezeCats(mid){const m=merchantById(mid);S.txns.forEach(t=>{if(t.merchantId===mid&&t.category===undefined)t.category=(m&&m.category)||'';});}
@@ -1339,7 +1612,7 @@ function saveDraft(){
   if(D.type==='purchase'&&D.last4&&!/^\d{4}$/.test(D.last4)){toast('آخر أرقام البطاقة لازم تكون ٤ أرقام');return;}
   const its=(D.items||[]).filter(it=>(it.name||'').trim()||+it.price>0).map(it=>({name:(it.name||'').trim(),qty:+it.qty||1,price:+it.price||0,discount:!!it.discount,cat:it.cat||''}));
   if(its.some(it=>!it.name)){toast('اكتب اسم كل منتج أو احذف السطر الفاضي');return;}
-  if(itemsTotal(its)>(+D.amount||0)+0.001){toast('مجموع المنتجات أكبر من مبلغ العملية');return;}
+  if(overBy(itemsTotal(its),+D.amount||0)){toast('مجموع المنتجات أكبر من مبلغ العملية');return;}
   /* غيّر اسم محل معروف: محل جديد ولا تعديل اسم المحل نفسه؟ */
   const matched=D.matchedId?merchantById(D.matchedId):null;
   const newName=(D.merchantName||'').trim();
@@ -1540,7 +1813,7 @@ function matchQ(t,query){const q=norm(query).trim();if(!q)return true;const m=me
 /* الأزرار اللي تعيد بناء الصفحة: لازم التغيير يصير وقت الـclick، مو والإصبع نازل،
    وإلا تتبدل الصفحة تحت الإصبع وتنزل الضغطة على عملية في السجل وتفتحها */
 /* حالة فتح لوحة التصفية تبقى كما تركها المستخدم، عشان ما تنطوي فجأة تحت إصبعه */
-const FOPEN={list:false,stats:false};
+const FOPEN={list:false,stats:false,proj:false};
 function togFilt(k,v){FOPEN[k]=v;}
 let GHOST=0;
 function shieldClicks(ms){GHOST=Date.now()+(ms||500);}
@@ -1731,11 +2004,11 @@ function vProjects(){
     return `<button class="tx" onclick="openProject('${p.id}')"><span class="tn">${h(p.name)}<small>${tx.length} عملية${ds.length?'، '+dateLabel(ds[0])+(ds.length>1&&ds[ds.length-1]!==ds[0]?' إلى '+dateLabel(ds[ds.length-1]):''):''}</small></span><span class="ta">${mon(st.net,'','projects')}</span></button>`;}).join('')+'</section>';
   return x;}
 function newProject(){const n=ask('اسم المشروع');if(!n)return;const p={id:uid(),name:n,createdAt:Date.now()};S.projects.push(p);save('إنشاء مشروع '+n);openProject(p.id);}
-function openProject(id){PROJ=id;PCY={mode:'all',sel:''};FILTERS.proj=newFilter();go('project');}
+function openProject(id){PROJ=id;PCY={mode:'all',sel:''};FILTERS.proj=newFilter();FOPEN.proj=false;go('project');}
 function vProject(){
   const p=projById(PROJ);if(!p){VIEW='projects';return vProjects();}
   const all=projTx(p.id);const rows=projFiltered(p).sort(sortTx);const st=calcStats(rows);
-  const nAct=nActive(FILTERS.proj,['months','weeks','projs']);
+  const nAct=nActive(FILTERS.proj,['projs']);
   const cyc=cycleOpts(p);
   let x=`<section class="block"><div class="ih"><h2>${h(p.name)}</h2><button class="link" onclick="go('projects')">كل المشاريع</button></div>
   <div class="hero"><div class="big">${mon(st.net,'','projects')}</div><div class="muted">${PCY.mode==='one'?h(cycleText(p)):'مجموع المشروع'} (${rows.length} عملية${rows.length!==all.length?' من '+all.length:''})</div></div>
@@ -1750,7 +2023,7 @@ function vProject(){
   ${PCY.mode==='one'?`<div class="chipsrow">${cyc.map(([v,l])=>`<button class="chip ${PCY.sel===v?'on':'add'}" onclick="setCycle('${v}')">${h(l)}</button>`).join('')}
     <button class="chip add" onclick="newCycle()">+ دورة</button></div>
     ${PCY.sel.startsWith('c:')?`<button class="link danger" onclick="delCycle()">حذف هذي الدورة</button>`:''}`:''}
-  <details class="filt" ${nAct?'open':''}><summary>تصفية${nAct?` (${nAct} مفعّلة)`:''}${clearChip('proj',['months','weeks','projs'])}</summary>${filterBody('proj',['months','weeks','projs'])}</details></section>`;
+  <details class="filt" ${(FOPEN.proj||nAct)?'open':''} ontoggle="togFilt('proj',this.open)"><summary>تصفية${nAct?` (${nAct} مفعّلة)`:''}${clearChip('proj',['projs'])}</summary>${filterBody('proj',['projs'])}</details></section>`;
   if(rows.length){x+=`<section class="block"><h2>حسب التصنيف</h2>${bars(st.byCat,0,'projects')}</section><section class="block"><h2>العمليات</h2>`;
     for(const t of rows)x+=`<div class="prow"><div class="pcol">${txRow(t,true)}
       <div class="pshare">${isPartial(t,p.id)?`<span class="badge sug">جزء: ${money(shareOf(t,p.id))} من ${money(S.txns.find(o=>o.id===t.id).amount,t.currency)}</span>`:'<span class="raw">كامل المبلغ</span>'}
@@ -2298,6 +2571,11 @@ function methodDoc(){return `<ol class="doc">
   <li>«دورة الراتب» فترة تبدأ من يوم الراتب إلى اليوم اللي قبل راتب الشهر اللي بعده، فالدورات متلاصقة بلا فراغ ولا تداخل حتى لو غيّرت يوم شهر واحد. اليوم الافتراضي ٢٧ وتقدر تغيّره، وتقدر تحدد يوم راتب أي شهر (ماضٍ أو قادم) فيسري على ذلك الشهر وحده ويبقى محفوظاً باسمه. واليوم اللي يزيد على أيام الشهر يُضبط لآخر يوم فيه.</li>
   <li>الاسترداد <b>المربوط بعملية شراء</b> يُحسب في مدة الشراء (شهره وأسبوعه ودورة راتبه)، وهذا هو الأصل وتقدر تطفيه من الإعدادات الإضافية. ويظهر في السجل تحت تاريخ الشراء مع شارة تبيّن تاريخ وصوله الحقيقي، فمجموع اليوم ومجموع الشهر يبقيان متفقين. والاسترداد غير المربوط يبقى في تاريخ وصوله دائماً، وما يُلزمك التطبيق بربطه.</li>
   <li>قفل الرقم السري عرض فقط: البيانات ما تنشفّر، فهو يمنع التطفّل العادي ولا يحمي من شخص خبير بالمتصفح. وسؤال الاحتياط طريقتك الوحيدة لو نسيت الرقم.</li>
+  <li>الشراء بعملة أجنبية: إذا رسالة البنك فيها المبلغ الأجنبي ومقابله بالريال بين قوسين (مثل 21.00 QAR (21.66 SAR))، يُحفظ المبلغ اللي بالريال لأنه المخصوم فعلاً، ويُحفظ الأجنبي كأصل للمبلغ للعلم فقط. وهذي قاعدة فوق كل الصيغ وكل البنوك، ما تعتمد على صيغة معيّنة.</li>
+  <li>البنك الواحد ممكن تكون له أكثر من صيغة رسائل (محلي، دولي، إنترنت). التطبيق يجرب كل الصيغ ويختار اللي تطابق أكثر حقول. و«علّمني من جديد» يضيف صيغة جديدة افتراضياً، ويبدّل القديمة فقط إذا اخترت ذلك، وما يضيّع منتجات العملية ولا ملاحظتها ولا صورها.</li>
+  <li>إذا رسالة البنك ما فيها رقم البطاقة والبنك عنده بطاقة وحدة محفوظة، تنحط تلقائياً مع شارة توضح إنها اقتراح لا قراءة.</li>
+  <li>كود المنتجات اللي تلصقه ما يمس أي حساب: يُقرأ ويُعرض عليك بمجموعه ومقارنته بمبلغ العملية قبل الإضافة، وما ينضاف إلا بضغطتك. والتصنيف في الكود يُقبل فقط إذا كان موجوداً في تصنيفاتك، وإلا يُتجاهل ويُنبّهك.</li>
+  <li>مجموع المنتجات يُقارن بمبلغ العملية بهامش نصف هللة، فالفرق الناتج عن كسور الجمع ما يُعتبر زيادة. وإذا تساويا يقول لك «يساوي مبلغ العملية بالضبط».</li>
   <li>كل حذف في التطبيق يسألك «متأكد؟» قبل التنفيذ، وكذلك زرا التراجع والتقدم، ويُذكر في السؤال وش بينحذف أو وش بيرجع بالاسم.</li>
   <li>الحذف في الأسعار على ثلاث درجات، وكلها بالتحديد: «حذف أسعار» فوق يحدد <b>متاجر</b> كاملة، وإذا حددتها كلها فهذا حذف المنتج كامل. و«حذف تسعيرات من هذا المتجر» داخل قائمة تسعيرات المتجر يحدد <b>تسعيرات</b> بعينها من تاريخه ومنها السعر الحالي، وإذا حددتها كلها انحذف ذلك المتجر وحده. وإذا حذفت السعر الحالي صار أحدث سعر باقٍ في التاريخ هو السعر الحالي بتاريخه وحالة عرضه.</li></ol>`;}
 
@@ -2309,7 +2587,9 @@ function vSettings(){
   ${S.banks.length?'':'<p class="note">تنضاف البنوك تلقائياً لما تعلّم التطبيق أول رسالة منها.</p>'}
   ${S.banks.map(b=>`<div class="item"><div class="ih"><b>${h(b.name)}</b><span><button class="link" onclick="renBank('${b.id}')">تسمية</button> <button class="link danger" onclick="delBank('${b.id}')">حذف</button></span></div>
     <div class="muted small">كلمات مميزة:</div><div>${chips(b.keywords,'rmKw',b.id)}<button class="link" onclick="addKw('${b.id}')">+ كلمة</button></div>
-    <div class="muted small">الصيغ المحفوظة:</div>${tc(b).map((t,i)=>`<div class="kv"><span>${TYPES[t.type]} (صيغة ${i+1})</span><button class="link danger" onclick="delTpl('${t.id}')">حذف</button></div>`).join('')||'<p class="note">لا يوجد.</p>'}</div>`).join('')}
+    <div class="muted small">الصيغ المحفوظة:</div>${tc(b).map((t,i)=>{const sm=tplSample(t);return `<div class="item"><div class="kv"><span>${TYPES[t.type]} (صيغة ${i+1})</span>
+      <span><button class="link" onclick="tplShow('${t.id}')">استعرضها</button> <button class="link" onclick="moveTpl('${t.id}')">نقل لبنك ثاني</button> <button class="link danger" onclick="delTpl('${t.id}')">حذف</button></span></div>
+      ${sm?`<div class="raw">مثال: ${h(sm)}</div>`:''}</div>`;}).join('')||'<p class="note">لا يوجد.</p>'}</div>`).join('')}
   </details>
   <details class="block" data-k="methods" ${OPENS.has('methods')?'open':''} ontoggle="togOpen('methods',this.open)"><summary>وسائل الدفع ومرادفاتها</summary><p class="note">كل كلمة هنا إذا ظهرت في الرسالة تعني وسيلة الدفع اللي فوقها.</p>
   ${S.methods.map(m=>`<div class="item"><div class="ih"><b>${h(m.name)}</b><span><button class="link" onclick="renMethod('${m.id}')">تسمية</button> <button class="link danger" onclick="delMethod('${m.id}')">حذف</button></span></div>
@@ -2593,7 +2873,7 @@ function exportSettings(){
   if(!SETPICK.size){toast('اختر شي واحد على الأقل');return;}
   const d={format:'masrofi-settings-1',createdAt:Date.now()};
   if(SETPICK.has('banks')){d.banks=S.banks.map(b=>({name:b.name,keywords:b.keywords.slice()}));
-    d.templates=S.templates.map(t=>({bank:(bankById(t.bankId)||{}).name||'',type:t.type,fields:t.fields,dateOrder:t.dateOrder,first:t.first}));}
+    d.templates=S.templates.map(t=>({bank:(bankById(t.bankId)||{}).name||'',type:t.type,fields:t.fields,dateOrder:t.dateOrder,first:t.first,sample:t.sample||''}));}
   if(SETPICK.has('merchants'))d.merchants=S.merchants.filter(m=>SETRECIP||!isRecipient(m))
     .map(m=>({name:m.name,category:m.category||'',raws:m.raws.slice(),rawsText:merRawsText(m),own:!!m.own}));
   if(SETPICK.has('categories'))d.categories=S.categories.slice();
@@ -2672,7 +2952,7 @@ function applySettings(){
     for(const t of (d.templates||[])){const bk=S.banks.find(o=>norms(o.name)===norms(t.bank));if(!bk)continue;
       const sig=tplSig(t);
       if(S.templates.some(o=>o.bankId===bk.id&&tplSig(o)===sig))continue;
-      S.templates.push({id:uid(),bankId:bk.id,type:t.type,fields:t.fields,dateOrder:t.dateOrder,first:t.first});}}
+      S.templates.push({id:uid(),bankId:bk.id,type:t.type,fields:t.fields,dateOrder:t.dateOrder,first:t.first,sample:t.sample||''});}}
   save('استيراد إعدادات');IMPS=null;toast('انضافت الإعدادات الجديدة');go('settings');}
 function showUsage(){const el=$('#usage');if(!el||!navigator.storage||!navigator.storage.estimate)return;
   navigator.storage.estimate().then(e=>{const mb=x=>(x/1048576).toFixed(1);el.textContent='المساحة المستخدمة: '+mb(e.usage||0)+' ميقا من '+(e.quota?mb(e.quota)+' ميقا متاحة للتطبيق':'غير معروف');}).catch(()=>{});}
