@@ -1936,9 +1936,12 @@ function renderListBody(){const el=$('#lres');if(el){el.innerHTML=listBody();hyd
 let PROJ=null,PICK={sel:new Set(),q:'',m:''};
 /* دورات المشروع: «الكل» أو دورة واحدة — شهر من عمليات المشروع، أو آخر أسابيع، أو دورة يحددها المستخدم */
 let PCY={mode:'all',sel:''};
-function projMonths(id){const s=new Set(projTx(id).map(t=>monthKey(t.date)));return [...s].sort().reverse();}
+function projMonths(id){const s=new Set(projTx(id).map(t=>monthKey(effDate(t))));return [...s].sort().reverse();}
+/* دورات الراتب اللي فيها عمليات لهذا المشروع */
+function projSalCycles(id){const s=new Set(projTx(id).map(t=>salCycleOf(effDate(t))));return [...s].sort().reverse();}
 function cycleOpts(p){
   const o=projMonths(p.id).map(k=>['m:'+k,monthLabel(k)]);
+  for(const k of projSalCycles(p.id))o.push(['s:'+k,salShort(k)]);
   o.push(['w:1','آخر أسبوع'],['w:2','آخر أسبوعين'],['w:3','آخر ٣ أسابيع']);
   for(const c of (p.cycles||[]))o.push(['c:'+c.id,c.name]);
   return o;}
@@ -1946,6 +1949,7 @@ function cycleRange(p){
   if(PCY.mode!=='one'||!PCY.sel)return null;
   const v=PCY.sel;
   if(v.startsWith('m:')){const k=v.slice(2);const [y,m]=k.split('-').map(Number);return [isoDate(new Date(y,m-1,1)),isoDate(new Date(y,m,0))];}
+  if(v.startsWith('s:'))return salRange(v.slice(2));
   if(v.startsWith('w:')){const n=+v.slice(2);const to=new Date();const from=new Date();from.setDate(to.getDate()-(7*n-1));return [isoDate(from),isoDate(to)];}
   if(v.startsWith('c:')){const c=(p.cycles||[]).find(x=>'c:'+x.id===v);if(!c)return null;return [c.from||'0000-01-01',c.to||'9999-12-31'];}
   return null;}
@@ -1957,7 +1961,7 @@ function setCycle(v){PCY.sel=v;PCY.mode='one';render();}
 function newCycle(){
   const el=$('#modal');
   el.innerHTML=`<div class="msheet"><h2>دورة جديدة</h2>
-  <p class="note">الدورة مدة تسميها بنفسك، مثل «دفعة أولى» أو «رمضان». تظهر مع دورات هذا المشروع.</p>
+  <p class="note">الدورة مدة تسميها بنفسك، مثل «دفعة أولى» أو «رمضان». تظهر مع بقية مدد هذا المشروع.</p>
   <label class="fld">اسم الدورة<input id="cyN" placeholder="مثال: الدفعة الأولى"></label>
   <div class="two"><label class="fld">من<input id="cyF" type="date"></label><label class="fld">إلى<input id="cyT" type="date"></label></div>
   <button class="opt" onclick="saveCycle()"><b>احفظ الدورة</b><small>تنضاف لهذا المشروع فقط</small></button>
@@ -2008,7 +2012,7 @@ function openProject(id){PROJ=id;PCY={mode:'all',sel:''};FILTERS.proj=newFilter(
 function vProject(){
   const p=projById(PROJ);if(!p){VIEW='projects';return vProjects();}
   const all=projTx(p.id);const rows=projFiltered(p).sort(sortTx);const st=calcStats(rows);
-  const nAct=nActive(FILTERS.proj,['projs']);
+  const nAct=nActive(FILTERS.proj,['months','weeks','cycles','projs']);
   const cyc=cycleOpts(p);
   let x=`<section class="block"><div class="ih"><h2>${h(p.name)}</h2><button class="link" onclick="go('projects')">كل المشاريع</button></div>
   <div class="hero"><div class="big">${mon(st.net,'','projects')}</div><div class="muted">${PCY.mode==='one'?h(cycleText(p)):'مجموع المشروع'} (${rows.length} عملية${rows.length!==all.length?' من '+all.length:''})</div></div>
@@ -2022,8 +2026,10 @@ function vProject(){
     <button class="${PCY.mode==='one'?'on':''}" onclick="setCyMode('one')">دورة واحدة</button></div></div>
   ${PCY.mode==='one'?`<div class="chipsrow">${cyc.map(([v,l])=>`<button class="chip ${PCY.sel===v?'on':'add'}" onclick="setCycle('${v}')">${h(l)}</button>`).join('')}
     <button class="chip add" onclick="newCycle()">+ دورة</button></div>
+    <p class="note">${PCY.sel.startsWith('s:')?'دورة الراتب: من يوم الراتب إلى اليوم اللي قبل راتب الشهر اللي بعده. تحدد يومها من الإعدادات ← إعدادات إضافية.'
+      :'شهور هذا المشروع، ثم دورات راتبه، ثم آخر الأسابيع، ثم الدورات اللي سميتها بنفسك.'}</p>
     ${PCY.sel.startsWith('c:')?`<button class="link danger" onclick="delCycle()">حذف هذي الدورة</button>`:''}`:''}
-  <details class="filt" ${(FOPEN.proj||nAct)?'open':''} ontoggle="togFilt('proj',this.open)"><summary>تصفية${nAct?` (${nAct} مفعّلة)`:''}${clearChip('proj',['projs'])}</summary>${filterBody('proj',['projs'])}</details></section>`;
+  <details class="filt" ${(FOPEN.proj||nAct)?'open':''} ontoggle="togFilt('proj',this.open)"><summary>تصفية${nAct?` (${nAct} مفعّلة)`:''}${clearChip('proj',['months','weeks','cycles','projs'])}</summary>${filterBody('proj',['months','weeks','cycles','projs'])}</details></section>`;
   if(rows.length){x+=`<section class="block"><h2>حسب التصنيف</h2>${bars(st.byCat,0,'projects')}</section><section class="block"><h2>العمليات</h2>`;
     for(const t of rows)x+=`<div class="prow"><div class="pcol">${txRow(t,true)}
       <div class="pshare">${isPartial(t,p.id)?`<span class="badge sug">جزء: ${money(shareOf(t,p.id))} من ${money(S.txns.find(o=>o.id===t.id).amount,t.currency)}</span>`:'<span class="raw">كامل المبلغ</span>'}
@@ -2569,6 +2575,7 @@ function methodDoc(){return `<ol class="doc">
   <li>نسبة العرض معلومة فقط وما تدخل في الترتيب ولا في الإجمالي. إذا قلت «السعر فوق بعد الخصم» يحسب التطبيق السعر قبل العرض = السعر ÷ (١ − النسبة ÷ ١٠٠) ويعرضه للعلم. وإذا قلت «الخصم ينزل عند الشراء» يحسب السعر بعده = السعر × (١ − النسبة ÷ ١٠٠)، ويُنبِّه أسفل المقارنة أن إجمالي هذا المتجر الحقيقي أقل مما يظهر، لأن السعر المكتوب هو قبل الخصم.</li>
   <li>المصروف النقدي تعبّيه بنفسك من الواجهة الرئيسية، ومصدره ثابت «نقدي (كاش)» ما ينحذف ولا يتسمّى، ووسيلته «نقدي». وتصنيفه تختاره بنفسك مثل أي عملية، فما فيه تصنيف اسمه «كاش». وإذا اخترت بطاقة محفوظة صار مصدر العملية هو بنك تلك البطاقة. وينحسب في صافي المصروف وكل الجداول مثل أي عملية شراء.</li>
   <li>«دورة الراتب» فترة تبدأ من يوم الراتب إلى اليوم اللي قبل راتب الشهر اللي بعده، فالدورات متلاصقة بلا فراغ ولا تداخل حتى لو غيّرت يوم شهر واحد. اليوم الافتراضي ٢٧ وتقدر تغيّره، وتقدر تحدد يوم راتب أي شهر (ماضٍ أو قادم) فيسري على ذلك الشهر وحده ويبقى محفوظاً باسمه. واليوم اللي يزيد على أيام الشهر يُضبط لآخر يوم فيه.</li>
+  <li>داخل المشروع، مؤقت واحد اسمه «الدورة» يجمع: شهور المشروع، ودورات راتبه، وآخر الأسابيع، والدورات اللي تسميها بنفسك بتاريخ بداية ونهاية. وكلها تقص عمليات المشروع بنفس الطريقة.</li>
   <li>الاسترداد <b>المربوط بعملية شراء</b> يُحسب في مدة الشراء (شهره وأسبوعه ودورة راتبه)، وهذا هو الأصل وتقدر تطفيه من الإعدادات الإضافية. ويظهر في السجل تحت تاريخ الشراء مع شارة تبيّن تاريخ وصوله الحقيقي، فمجموع اليوم ومجموع الشهر يبقيان متفقين. والاسترداد غير المربوط يبقى في تاريخ وصوله دائماً، وما يُلزمك التطبيق بربطه.</li>
   <li>قفل الرقم السري عرض فقط: البيانات ما تنشفّر، فهو يمنع التطفّل العادي ولا يحمي من شخص خبير بالمتصفح. وسؤال الاحتياط طريقتك الوحيدة لو نسيت الرقم.</li>
   <li>الشراء بعملة أجنبية: إذا رسالة البنك فيها المبلغ الأجنبي ومقابله بالريال بين قوسين (مثل 21.00 QAR (21.66 SAR))، يُحفظ المبلغ اللي بالريال لأنه المخصوم فعلاً، ويُحفظ الأجنبي كأصل للمبلغ للعلم فقط. وهذي قاعدة فوق كل الصيغ وكل البنوك، ما تعتمد على صيغة معيّنة.</li>
