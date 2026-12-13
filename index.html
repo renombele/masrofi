@@ -1668,9 +1668,11 @@ function finishSave(mode,its){
   else{m=merchantByName(D.merchantName);
     if(!m){m={id:uid(),name:D.merchantName.trim(),category:'',raws:[],rawsText:[]};S.merchants.push(m);}}
   if(D.merchantClean){
-    /* في حالة «محل جديد» نخلي الاسم مرتبط بالمحلين عشان نسألك بعدين أيهم */
-    if(D.nameMode!=='new'&&D.nameMode!=='share')S.merchants.forEach(o=>{if(o!==m)o.raws=o.raws.filter(r=>r!==D.merchantClean);});
-    if(!m.raws.includes(D.merchantClean))m.raws.push(D.merchantClean);
+    /* ننزع الاسم من المحلات الأخرى فقط إذا كان ينتقل فعلاً لمحل ما كان يملكه،
+       وبطلبك («انقله له وحده»). أما الاسم المشترك عن قصد فيبقى عند الجميع */
+    const had=m.raws.includes(D.merchantClean);
+    if(!had&&D.nameMode!=='new'&&D.nameMode!=='share')S.merchants.forEach(o=>{if(o!==m)o.raws=o.raws.filter(r=>r!==D.merchantClean);});
+    if(!had)m.raws.push(D.merchantClean);
     m.rawsText=m.rawsText||[];
     const rt=(D.merchantRaw||'').trim();
     if(rt&&!m.rawsText.some(x=>norm(x).trim()===norm(rt).trim()))m.rawsText.push(rt);}
