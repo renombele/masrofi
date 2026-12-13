@@ -444,12 +444,18 @@ const squash=s=>s.replace(/\s+/g,'');
    exactOnly للحوالات: مطابقة تامة فقط، لأن أسماء العائلات متشابهة */
 const merUse=id=>S.txns.reduce((n,t)=>n+(t.merchantId===id?1:0),0);
 const merLast=id=>S.txns.reduce((d,t)=>t.merchantId===id&&t.date>d?t.date:d,'');
+/* عمليات هذا المحل اللي جات بنفس الاسم الخام تحديداً */
+const rawUse=(id,cs)=>S.txns.reduce((n,t)=>n+((t.merchantId===id&&squash(cleanMerchant(t.merchantRaw||''))===cs)?1:0),0);
+const rawLast=(id,cs)=>S.txns.reduce((d,t)=>(t.merchantId===id&&squash(cleanMerchant(t.merchantRaw||''))===cs&&t.date>d)?t.date:d,'');
 function matchMerchant(raw,exactOnly){
   const c=cleanMerchant(raw);if(!c)return {status:'new',clean:c,options:[]};const cs=squash(c);
   /* نفس الاسم في الرسائل ممكن يكون لأكثر من محل، فنرجعهم كلهم ويختار المستخدم */
   const hits=S.merchants.filter(m=>m.raws.concat([cleanMerchant(m.name)]).some(r=>r&&squash(r)===cs));
   /* لو أكثر من محل، الافتراضي هو الأكثر استخداماً ثم الأحدث، لا الأقدم إنشاءً */
-  if(hits.length>1)hits.sort((a,b)=>merUse(b.id)-merUse(a.id)||merLast(b.id).localeCompare(merLast(a.id)));
+  if(hits.length>1)hits.sort((a,b)=>rawUse(b.id,cs)-rawUse(a.id,cs)
+    ||rawLast(b.id,cs).localeCompare(rawLast(a.id,cs))
+    ||merUse(b.id)-merUse(a.id)
+    ||merLast(b.id).localeCompare(merLast(a.id)));
   if(hits.length)return {status:'exact',merchant:hits[0],options:hits.map(m=>m.id),clean:c};
   if(exactOnly)return {status:'new',clean:c,options:[]};
   let best=null,bl=0;
@@ -965,9 +971,10 @@ function vReview(){
     <div class="meta"><span class="badge ${badge[0]}">${exist&&D.merchantStatus==='new'?'بينربط بمحل موجود':badge[1]}</span> <span class="raw">في الرسالة: ${h(D.merchantRaw||'—')}</span></div>
     ${(D.options||[]).length>1?`<div class="meta"><span class="badge sug">نفس الاسم في الرسالة عند ${D.options.length===2?'محلين':D.options.length+' محلات'}، تأكد من الصحيح</span></div>
       <div class="chipsrow">${D.options.map(id=>{const o=merchantById(id);return o?`<button class="chip ${o.name===D.merchantName?'on':'add'}" onclick="pickOption('${id}')">${h(o.name)}</button>`:'';}).join('')}</div>
-      <p class="note">${D.options.map(id=>{const o=merchantById(id);if(!o)return '';const n=merUse(id),l=merLast(id);
-        return `${h(o.name)}: ${n?(n===1?'عملية وحدة':n===2?'عمليتين':n+' عمليات')+(l?'، آخرها '+dateLabel(l):''):'ما عليه عمليات'}`;}).filter(Boolean).join(' · ')}.
-      والمختار هو الأكثر استخداماً، ثم الأحدث.</p>`:''}
+      <p class="note">${(()=>{const cs=squash(D.merchantClean||'');
+        return D.options.map(id=>{const o=merchantById(id);if(!o)return '';const n=rawUse(id,cs),l=rawLast(id,cs);
+        return `${h(o.name)}: ${n?(n===1?'عملية وحدة':n===2?'عمليتين':n+' عمليات')+(l?'، آخرها '+dateLabel(l):''):'ما جته رسالة بهذا الاسم'}`;}).filter(Boolean).join(' · ');})()}.
+      والمختار هو الأكثر استخداماً <b>بهذا الاسم</b>، ثم الأحدث.</p>`:''}
     </div></div>`;
   x+=`<div class="row"><span>التصنيف</span><div><select onchange="setCat(this.value)"><option value="">اختر التصنيف</option>
     ${S.categories.map(c=>`<option ${c===D.category?'selected':''}>${h(c)}</option>`).join('')}<option value="__new">تصنيف جديد…</option></select>
@@ -1615,6 +1622,10 @@ function saveDraft(){
   if(!(D.amount>0)){toast('المبلغ غير صحيح');return;}
   if(!bankById(D.bankId)){toast('اختر البنك');return;}
   if(!(D.merchantName||'').trim()){toast('اكتب اسم '+(D.type==='transfer'?'المستلم':'المحل'));return;}
+  /* نفس نص الرسالة محفوظ من قبل: التنبيه وحده ما يكفي، سهل تنضغط بالخطأ */
+  if(D.dup&&!D.id&&!D.dupOK){
+    if(!confirm(`هذي الرسالة محفوظة من قبل بتاريخ ${dateLabel(D.dup.date)} بمبلغ ${money(D.dup.amount,D.dup.currency)}. تحفظها مرة ثانية وتنحسب مرتين؟`))return;
+    D.dupOK=true;}
   if(!D.date){toast('حدد التاريخ');return;}
   if(D.type==='purchase'&&D.last4&&!/^\d{4}$/.test(D.last4)){toast('آخر أرقام البطاقة لازم تكون ٤ أرقام');return;}
   const its=(D.items||[]).filter(it=>(it.name||'').trim()||+it.price>0).map(it=>({name:(it.name||'').trim(),qty:+it.qty||1,price:+it.price||0,discount:!!it.discount,cat:it.cat||''}));
@@ -1671,7 +1682,10 @@ function finishSave(mode,its){
     /* ننزع الاسم من المحلات الأخرى فقط إذا كان ينتقل فعلاً لمحل ما كان يملكه،
        وبطلبك («انقله له وحده»). أما الاسم المشترك عن قصد فيبقى عند الجميع */
     const had=m.raws.includes(D.merchantClean);
-    if(!had&&D.nameMode!=='new'&&D.nameMode!=='share')S.merchants.forEach(o=>{if(o!==m)o.raws=o.raws.filter(r=>r!==D.merchantClean);});
+    if(!had&&D.nameMode!=='new'&&D.nameMode!=='share')S.merchants.forEach(o=>{if(o!==m){
+      o.raws=o.raws.filter(r=>r!==D.merchantClean);
+      /* الإعدادات تعرض rawsText، فلو تركناه يظهر ربط ما له وجود في المطابقة */
+      o.rawsText=(o.rawsText||[]).filter(x=>cleanMerchant(x)!==D.merchantClean);}});
     if(!had)m.raws.push(D.merchantClean);
     m.rawsText=m.rawsText||[];
     const rt=(D.merchantRaw||'').trim();
@@ -2604,7 +2618,8 @@ function methodDoc(){return `<ol class="doc">
   <li>إذا رسالة البنك ما فيها رقم البطاقة والبنك عنده بطاقة وحدة محفوظة، تنحط تلقائياً مع شارة توضح إنها اقتراح لا قراءة.</li>
   <li>كود المنتجات اللي تلصقه ما يمس أي حساب: يُقرأ ويُعرض عليك بمجموعه ومقارنته بمبلغ العملية قبل الإضافة، وما ينضاف إلا بضغطتك. والتصنيف في الكود يُقبل فقط إذا كان موجوداً في تصنيفاتك، وإلا يُتجاهل ويُنبّهك.</li>
   <li>مجموع المنتجات يُقارن بمبلغ العملية بهامش نصف هللة، فالفرق الناتج عن كسور الجمع ما يُعتبر زيادة. وإذا تساويا يقول لك «يساوي مبلغ العملية بالضبط».</li>
-  <li>الاسم الخام في الرسالة يكون لمحل واحد عادةً، فإذا حوّلت رسالة لمحل ثانٍ يسألك: محلان مختلفان بنفس اسم الرسالة (فيبقى الاسم مربوطاً بالاثنين)، أو الاسم ينتقل للجديد وحده. وإذا صار الاسم عند أكثر من محل، التطبيق يختار <b>الأكثر استخداماً ثم الأحدث</b> ويعرض لك البقية لتغيّره، ولا يحذف ارتباط أي محل من ورايك.</li>
+  <li>الاسم الخام في الرسالة يكون لمحل واحد عادةً، فإذا حوّلت رسالة لمحل ثانٍ يسألك: محلان مختلفان بنفس اسم الرسالة (فيبقى الاسم مربوطاً بالاثنين)، أو الاسم ينتقل للجديد وحده. وإذا صار الاسم عند أكثر من محل، التطبيق يختار <b>الأكثر استخداماً بهذا الاسم الخام تحديداً</b> ثم الأحدث به، ثم الأكثر استخداماً عموماً. ويعرض لك البقية لتغيّره، ولا يحذف ارتباط أي محل من ورايك. ولما ينتقل الاسم لمحل ثانٍ بطلبك، ينشال من المحل الأول من المطابقة ومن العرض في الإعدادات معاً، فما يبقى ربط ظاهر بلا أثر.</li>
+  <li>لو لصقت رسالة محفوظة من قبل بنصها، يسألك تأكيداً قبل الحفظ ويذكر تاريخها ومبلغها، لأنها بتنحسب مرتين.</li>
   <li>كل حذف في التطبيق يسألك «متأكد؟» قبل التنفيذ، وكذلك زرا التراجع والتقدم، ويُذكر في السؤال وش بينحذف أو وش بيرجع بالاسم.</li>
   <li>الحذف في الأسعار على ثلاث درجات، وكلها بالتحديد: «حذف أسعار» فوق يحدد <b>متاجر</b> كاملة، وإذا حددتها كلها فهذا حذف المنتج كامل. و«حذف تسعيرات من هذا المتجر» داخل قائمة تسعيرات المتجر يحدد <b>تسعيرات</b> بعينها من تاريخه ومنها السعر الحالي، وإذا حددتها كلها انحذف ذلك المتجر وحده. وإذا حذفت السعر الحالي صار أحدث سعر باقٍ في التاريخ هو السعر الحالي بتاريخه وحالة عرضه.</li></ol>`;}
 
@@ -3003,6 +3018,17 @@ function migrateMada(){
     if(!card.syns.some(y=>norm(y).trim()===norm(x).trim()))card.syns.push(x);
   S.madaSplit=1;writeLS();}
 migrateMada();
+/* ترحيل لمرة واحدة: أسماء خام تظهر في الإعدادات لكنها انشالت من المطابقة بخلل سابق.
+   نرجّعها، لأنها تطابق عمليات المستخدم المحفوظة فعلاً */
+function relinkRaws(){
+  if(S.rawsRelinked)return;
+  let n=0;
+  S.merchants.forEach(m=>{(m.rawsText||[]).forEach(x=>{
+    const k=cleanMerchant(x);
+    if(k&&!m.raws.includes(k)){m.raws.push(k);n++;}});});
+  S.rawsRelinked=1;writeLS();
+  if(n)setTimeout(()=>toast('رجّعت '+n+' اسم محل كان مفقوداً من المطابقة'),800);}
+relinkRaws();
 dropCashCat();
 cleanOrphans();
 </script>
