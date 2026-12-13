@@ -442,10 +442,14 @@ const squash=s=>s.replace(/\s+/g,'');
 /* المطابقة: الاسم الكامل فقط. والاستثناء الوحيد: البنك يكتب الاسم ناقصاً من آخره،
    فنقبل الاسم الأقصر إذا كان بداية الاسم الأطول حرفاً بحرف (ويبقى «مقترح» يحتاج تأكيدك).
    exactOnly للحوالات: مطابقة تامة فقط، لأن أسماء العائلات متشابهة */
+const merUse=id=>S.txns.reduce((n,t)=>n+(t.merchantId===id?1:0),0);
+const merLast=id=>S.txns.reduce((d,t)=>t.merchantId===id&&t.date>d?t.date:d,'');
 function matchMerchant(raw,exactOnly){
   const c=cleanMerchant(raw);if(!c)return {status:'new',clean:c,options:[]};const cs=squash(c);
   /* نفس الاسم في الرسائل ممكن يكون لأكثر من محل، فنرجعهم كلهم ويختار المستخدم */
   const hits=S.merchants.filter(m=>m.raws.concat([cleanMerchant(m.name)]).some(r=>r&&squash(r)===cs));
+  /* لو أكثر من محل، الافتراضي هو الأكثر استخداماً ثم الأحدث، لا الأقدم إنشاءً */
+  if(hits.length>1)hits.sort((a,b)=>merUse(b.id)-merUse(a.id)||merLast(b.id).localeCompare(merLast(a.id)));
   if(hits.length)return {status:'exact',merchant:hits[0],options:hits.map(m=>m.id),clean:c};
   if(exactOnly)return {status:'new',clean:c,options:[]};
   let best=null,bl=0;
@@ -959,8 +963,11 @@ function vReview(){
     `<div class="ac"><input id="mname" autocomplete="off" value="${h(D.merchantName)}" oninput="acShow(this.value)" onfocus="acShow(this.value)" onblur="setTimeout(acHide,150)" onchange="setMerchant(this.value)">
     <div id="acbox" class="acbox" role="listbox"></div></div>`}
     <div class="meta"><span class="badge ${badge[0]}">${exist&&D.merchantStatus==='new'?'بينربط بمحل موجود':badge[1]}</span> <span class="raw">في الرسالة: ${h(D.merchantRaw||'—')}</span></div>
-    ${(D.options||[]).length>1?`<div class="meta"><span class="badge sug">نفس الاسم في الرسالة عند أكثر من محل، اختر الصحيح</span></div>
-      <div class="chipsrow">${D.options.map(id=>{const o=merchantById(id);return o?`<button class="chip ${o.name===D.merchantName?'on':'add'}" onclick="pickOption('${id}')">${h(o.name)}</button>`:'';}).join('')}</div>`:''}
+    ${(D.options||[]).length>1?`<div class="meta"><span class="badge sug">نفس الاسم في الرسالة عند ${D.options.length===2?'محلين':D.options.length+' محلات'}، تأكد من الصحيح</span></div>
+      <div class="chipsrow">${D.options.map(id=>{const o=merchantById(id);return o?`<button class="chip ${o.name===D.merchantName?'on':'add'}" onclick="pickOption('${id}')">${h(o.name)}</button>`:'';}).join('')}</div>
+      <p class="note">${D.options.map(id=>{const o=merchantById(id);if(!o)return '';const n=merUse(id),l=merLast(id);
+        return `${h(o.name)}: ${n?(n===1?'عملية وحدة':n===2?'عمليتين':n+' عمليات')+(l?'، آخرها '+dateLabel(l):''):'ما عليه عمليات'}`;}).filter(Boolean).join(' · ')}.
+      والمختار هو الأكثر استخداماً، ثم الأحدث.</p>`:''}
     </div></div>`;
   x+=`<div class="row"><span>التصنيف</span><div><select onchange="setCat(this.value)"><option value="">اختر التصنيف</option>
     ${S.categories.map(c=>`<option ${c===D.category?'selected':''}>${h(c)}</option>`).join('')}<option value="__new">تصنيف جديد…</option></select>
@@ -1616,6 +1623,17 @@ function saveDraft(){
   /* غيّر اسم محل معروف: محل جديد ولا تعديل اسم المحل نفسه؟ */
   const matched=D.matchedId?merchantById(D.matchedId):null;
   const newName=(D.merchantName||'').trim();
+  /* المحل الثاني موجود مسبقاً: لازم نسأل، وإلا ننزع الاسم الخام من الأول بصمت */
+  const toEx=merchantByName(newName);
+  if(matched&&!D.nameMode&&toEx&&toEx.id!==matched.id&&D.merchantClean&&matched.raws.includes(D.merchantClean)){
+    const nA=S.txns.filter(t=>t.merchantId===matched.id&&t.id!==D.id).length;
+    const el=$('#modal');
+    el.innerHTML=`<div class="msheet"><h2>نفس الاسم عند محلين</h2>
+    <p class="note">الرسالة اسمها «${h(D.merchantRaw||D.merchantClean)}»، وكانت مربوطة بـ«${h(matched.name)}»، واخترت «${h(toEx.name)}». وش تقصد؟</p>
+    <button class="opt" onclick="nameMode('share')"><b>محلان مختلفان بنفس اسم الرسالة</b><small>الاسم يبقى مربوطاً بالاثنين، والرسائل الجاية بيسألك أي محل منهم</small></button>
+    <button class="opt" onclick="nameMode('move')"><b>الصحيح «${h(toEx.name)}» وحده</b><small>الاسم ينتقل له، و«${h(matched.name)}» ما عاد يرتبط بهذي الرسائل${nA?` (عملياته الـ${nA} تبقى مثل ما هي)`:''}</small></button>
+    <button class="opt" onclick="closeModal()"><b>رجوع</b><small>ما ينحفظ شي</small></button></div>`;
+    el.classList.add('on');return;}
   if(matched&&!D.nameMode&&norm(matched.name).trim()!==norm(newName).trim()&&!merchantByName(newName)){
     const n=S.txns.filter(t=>t.merchantId===matched.id&&t.id!==D.id).length;
     const el=$('#modal');
@@ -1628,6 +1646,7 @@ function saveDraft(){
   const ex=D.nameMode==='rename'?matched:merchantByName(D.merchantName);
   const others=ex?S.txns.filter(t=>t.merchantId===ex.id&&t.id!==D.id):[];
   if(D.nameMode==='new'){finishSave('new');return;}
+  if(D.nameMode==='share'||D.nameMode==='move'){finishSave(ex?'future':'new',its);return;}
   if(ex&&D.category&&(ex.category||'')!==D.category&&(ex.category||others.length)){
     const el=$('#modal');
     el.innerHTML=`<div class="msheet"><h2>تصنيف «${h(ex.name)}»</h2>
@@ -1650,7 +1669,7 @@ function finishSave(mode,its){
     if(!m){m={id:uid(),name:D.merchantName.trim(),category:'',raws:[],rawsText:[]};S.merchants.push(m);}}
   if(D.merchantClean){
     /* في حالة «محل جديد» نخلي الاسم مرتبط بالمحلين عشان نسألك بعدين أيهم */
-    if(D.nameMode!=='new')S.merchants.forEach(o=>{if(o!==m)o.raws=o.raws.filter(r=>r!==D.merchantClean);});
+    if(D.nameMode!=='new'&&D.nameMode!=='share')S.merchants.forEach(o=>{if(o!==m)o.raws=o.raws.filter(r=>r!==D.merchantClean);});
     if(!m.raws.includes(D.merchantClean))m.raws.push(D.merchantClean);
     m.rawsText=m.rawsText||[];
     const rt=(D.merchantRaw||'').trim();
@@ -2583,6 +2602,7 @@ function methodDoc(){return `<ol class="doc">
   <li>إذا رسالة البنك ما فيها رقم البطاقة والبنك عنده بطاقة وحدة محفوظة، تنحط تلقائياً مع شارة توضح إنها اقتراح لا قراءة.</li>
   <li>كود المنتجات اللي تلصقه ما يمس أي حساب: يُقرأ ويُعرض عليك بمجموعه ومقارنته بمبلغ العملية قبل الإضافة، وما ينضاف إلا بضغطتك. والتصنيف في الكود يُقبل فقط إذا كان موجوداً في تصنيفاتك، وإلا يُتجاهل ويُنبّهك.</li>
   <li>مجموع المنتجات يُقارن بمبلغ العملية بهامش نصف هللة، فالفرق الناتج عن كسور الجمع ما يُعتبر زيادة. وإذا تساويا يقول لك «يساوي مبلغ العملية بالضبط».</li>
+  <li>الاسم الخام في الرسالة يكون لمحل واحد عادةً، فإذا حوّلت رسالة لمحل ثانٍ يسألك: محلان مختلفان بنفس اسم الرسالة (فيبقى الاسم مربوطاً بالاثنين)، أو الاسم ينتقل للجديد وحده. وإذا صار الاسم عند أكثر من محل، التطبيق يختار <b>الأكثر استخداماً ثم الأحدث</b> ويعرض لك البقية لتغيّره، ولا يحذف ارتباط أي محل من ورايك.</li>
   <li>كل حذف في التطبيق يسألك «متأكد؟» قبل التنفيذ، وكذلك زرا التراجع والتقدم، ويُذكر في السؤال وش بينحذف أو وش بيرجع بالاسم.</li>
   <li>الحذف في الأسعار على ثلاث درجات، وكلها بالتحديد: «حذف أسعار» فوق يحدد <b>متاجر</b> كاملة، وإذا حددتها كلها فهذا حذف المنتج كامل. و«حذف تسعيرات من هذا المتجر» داخل قائمة تسعيرات المتجر يحدد <b>تسعيرات</b> بعينها من تاريخه ومنها السعر الحالي، وإذا حددتها كلها انحذف ذلك المتجر وحده. وإذا حذفت السعر الحالي صار أحدث سعر باقٍ في التاريخ هو السعر الحالي بتاريخه وحالة عرضه.</li></ol>`;}
 
