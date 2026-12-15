@@ -127,6 +127,13 @@ a.btn{text-decoration:none}
 .lockbox input{width:100%;text-align:center;font-size:1.3rem;letter-spacing:.2em;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font-family:inherit}
 .lockbox .actions{justify-content:center}
 .note.bad{color:var(--danger)}
+.remain.ok{color:var(--accent)}
+.qbtn:empty{display:none}
+.qbtn{margin-top:6px}
+.selx{display:flex;align-items:center;gap:6px}
+.selx select{flex:1 1 auto;min-width:0}
+.selx .x{flex:0 0 auto;border:1px solid var(--line);background:var(--surface);color:var(--danger);
+  border-radius:10px;width:38px;height:38px;font-size:1rem;line-height:1;cursor:pointer}
 .acbox{display:none;position:absolute;top:calc(100% + 4px);inset-inline:0;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(20,48,42,.18);z-index:6;overflow:hidden}
 .acbox.on{display:block}
 .achd{font-size:.78rem;color:var(--muted);padding:8px 12px 2px}
@@ -986,6 +993,7 @@ function vReview(){
   ${D.currency&&D.currency!=='SAR'?`<div class="row"><span>بالريال</span><div>
     <button class="btn small ghost" onclick="fxModal()">حوّل المبلغ إلى الريال</button>
     <div class="meta"><span class="raw">العمليات بغير الريال ما تدخل في صافي المصروف لين تحوّلها</span></div></div></div>`:''}
+  ${D.shopDisc&&overBy(itemsTotal(DRAFT.items),+D.amount||0)?`<div class="row"><span>خصم البائع</span><div class="fixed">${money(overBy(itemsTotal(DRAFT.items),+D.amount||0))} — المنتجات بأسعارها الأصلية، والمدفوع ${money(+D.amount||0)}</div></div>`:''}
   ${(D.id&&isMoved(S.txns.find(t=>t.id===D.id)||{}))?`<div class="row"><span>محسوب في</span><div class="fixed">${dayLabel(effDate(S.txns.find(t=>t.id===D.id)))} (تاريخ الشراء المربوط)، ووصل ${dayLabel(D.date)}</div></div>`:''}
   ${D.orig?`<div class="row"><span>أصل المبلغ</span><div class="fixed">${money(D.orig.amount,D.orig.currency)}${D.orig.fromMsg?' · من رسالة البنك':(D.orig.rate?` · حُوّل بضرب ${D.orig.rate}`:' · أدخلته يدوياً')}</div></div>`:''}
   <div class="row"><span>التاريخ</span><div><input type="date" value="${D.date}" onchange="DRAFT.date=this.value;DRAFT.dateFromPaste=false;render()">
@@ -1056,11 +1064,17 @@ function itemsHtml(D){
       <label>سعر الحبة<input id="iu${i}" inputmode="decimal" placeholder="0.00" value="${it.price||''}" oninput="setUnit(${i},this.value)"></label>
       <label>الإجمالي<input id="it${i}" inputmode="decimal" placeholder="0.00" value="${itTotal(it)||''}" oninput="setTotal(${i},this.value)"></label>
       <button class="rest" title="باقي مبلغ العملية" aria-label="حط باقي مبلغ العملية" onclick="fillRest(${i})">باقي المبلغ</button></div>
-    ${(it.cat||it.catOpen)?`<div class="irow3"><label>تصنيف المنتج<select onchange="setItemCat(${i},this.value)"><option value="">تصنيف العملية</option>
-      ${S.categories.map(c=>`<option ${c===it.cat?'selected':''}>${h(c)}</option>`).join('')}<option value="__new">تصنيف جديد…</option></select></label></div>`:''}</div>`).join('')}
+    <div class="qbtn" id="qb${i}">${qtyBtnHtml(i)}</div>
+    ${(it.cat||it.catOpen)?`<div class="irow3"><label>تصنيف المنتج<span class="selx"><select onchange="setItemCat(${i},this.value)"><option value="">تصنيف العملية</option>
+      ${S.categories.map(c=>`<option ${c===it.cat?'selected':''}>${h(c)}</option>`).join('')}<option value="__new">تصنيف جديد…</option></select>
+      ${it.cat?`<button class="x" aria-label="شِل تصنيف المنتج" title="شِل تصنيف المنتج" onclick="clearItemCat(${i})">✕</button>`:''}</span></label></div>`:''}</div>`).join('')}
   <div class="actions"><button class="btn small ghost" onclick="DRAFT.items=(DRAFT.items||[]).concat([{name:'',qty:'',price:0,discount:false}]);render()">+ منتج</button>
   <button class="btn small ghost" onclick="codeModal()">⎘ ألصق كود المنتجات</button></div>
-  <div class="remain ${overBy(tot,+D.amount||0)?'bad':''}" id="remain">${remainText(tot,+D.amount||0)}</div>
+  <div class="remain ${overBy(tot,+D.amount||0)?(D.shopDisc?'ok':'bad'):''}" id="remain">${remainText(tot,+D.amount||0,D.shopDisc)}</div>
+  <label class="radio" id="discBox" ${overBy(tot,+D.amount||0)?'':'hidden'}>
+    <input type="checkbox" ${D.shopDisc?'checked':''} onchange="DRAFT.shopDisc=this.checked;render()">
+    <span id="discLbl">البائع سوّى لي خصم ${money(overBy(tot,+D.amount||0))}</span></label>
+  ${overBy(tot,+D.amount||0)?`<p class="note">علّم عليها إذا كتبت أسعار المنتجات كما هي والبائع خصم لك عند الدفع. المنتجات تبقى بأسعارها الأصلية، والمحسوب عليك في المصروف هو المدفوع فقط (${money(+D.amount||0)}).</p>`:''}
   ${splitNote(D)}</div>`;}
 /* ===== كود المنتجات: تنسخه من الشات وتلصقه هنا =====
    السطر: الاسم | الكمية | سعر الحبة | التصنيف | خصم
@@ -1110,6 +1124,8 @@ function finishCode(out,bad){
       if(hit){o.cat=hit;if(!cats.includes(hit))cats.push(hit);}
       else{drop.push(o.cat);o.cat='';}}}
   return {out,bad,cats,drop:[...new Set(drop)]};}
+/* السطر الفاضي اللي يفتح به الصندوق مب منتجاً */
+const realItems=its=>(its||[]).filter(i=>i&&((i.name||'').trim()||+i.price>0));
 let CODE='';
 /* الرسالة اللي يرسلها المستخدم مع صورة الفاتورة. تصنيفاته تنحط فيها عشان يرجع تصنيف يعرفه التطبيق */
 function aiPrompt(){
@@ -1177,8 +1193,10 @@ function codeModal(){
   <div class="actions"><button class="btn small ghost" onclick="codePaste()">الصق من الحافظة</button>
   ${CODE?`<button class="btn small ghost" onclick="CODE='';codeModal()">مسح</button>`:''}</div>
   <div id="codePrev">${codePrevHtml(r,tot,amt,over)}</div>
-  <button class="opt" ${r.out.length?'':'disabled'} onclick="codeApply(0)"><b>أضف للموجود</b><small>${(DRAFT.items||[]).length?'المنتجات الحالية ('+(DRAFT.items||[]).length+') تبقى وينضاف عليها':'ما فيه منتجات حالياً'}</small></button>
-  <button class="opt" ${r.out.length?'':'disabled'} onclick="codeApply(1)"><b>استبدل الكل</b><small>المنتجات الحالية تنحذف ويحل محلها اللي في الكود</small></button>
+  ${(()=>{const cur=realItems(DRAFT.items).length;
+    if(!cur)return `<button class="opt" ${r.out.length?'':'disabled'} onclick="codeApply(1)"><b>أضف المنتجات</b><small>اللي في الكود ينضاف للعملية</small></button>`;
+    return `<button class="opt" ${r.out.length?'':'disabled'} onclick="codeApply(0)"><b>أضف للموجود</b><small>${cur===1?'المنتج الحالي يبقى':'المنتجات الحالية ('+cur+') تبقى'} وينضاف عليها</small></button>
+  <button class="opt" ${r.out.length?'':'disabled'} onclick="codeApply(1)"><b>استبدل الكل</b><small>${cur===1?'المنتج الحالي ينحذف':'المنتجات الحالية ('+cur+') تنحذف'} ويحل محلها اللي في الكود</small></button>`;})()}
   <button class="opt" onclick="closeModal()"><b>إلغاء</b><small>ما يتغير شي</small></button></div>`;
   el.classList.add('on');}
 function codePrevHtml(r,tot,amt,over){
@@ -1197,7 +1215,7 @@ function codePreview(){
   const tot=r.out.reduce((n,o)=>n+o.qty*o.price,0);
   const amt=+DRAFT.amount||0;
   const el=$('#codePrev');if(el)el.innerHTML=codePrevHtml(r,tot,amt,overBy(tot,amt));
-  document.querySelectorAll('.msheet .opt').forEach((b,i)=>{if(i<2)b.disabled=!r.out.length;});}
+  document.querySelectorAll('.msheet .opt').forEach((b,i)=>{if(i<(realItems(DRAFT.items).length?2:1))b.disabled=!r.out.length;});}
 async function codePaste(){
   try{const t=await navigator.clipboard.readText();
     if(!t){toast('الحافظة فاضية');return;}
@@ -1231,16 +1249,40 @@ function openItemCat(i){DRAFT.items[i].catOpen=true;closeModal();render();}
 function setItemCat(i,v){
   if(v==='__new'){const n=ask('اسم التصنيف الجديد');if(!n){render();return;}if(!S.categories.includes(n))S.categories.push(n);save('إضافة تصنيف '+n);v=n;}
   const it=DRAFT.items[i];it.cat=v||'';it.catOpen=!!v;closeModal();render();}
+/* شِل تصنيف المنتج: يرجع للمنتج تصنيف العملية، ونقفل السطر عشان ما يزحم */
+function clearItemCat(i){const it=DRAFT.items[i];if(!it)return;
+  it.cat='';it.catOpen=false;render();toast('شلت تصنيف المنتج، صار على تصنيف العملية');}
 const num=v=>{const n=parseFloat(norm(String(v)).replace(/,/g,''));return isFinite(n)?n:0;};
 function setQty(i,v){const it=DRAFT.items[i];it.qty=String(v).trim()===''?'':num(v);
-  const t=$('#it'+i);if(t)t.value=itTotal(it)||'';updRemain();}
+  delete it.tIn;   /* كتبت الكمية بنفسك، فما عاد فيه التباس */
+  const t=$('#it'+i);if(t)t.value=itTotal(it)||'';updRemain();updQtyBtn(i);}
 function setUnit(i,v){const it=DRAFT.items[i];it.price=num(v);
   if(it.qty===''||it.qty==null||!+it.qty){it.qty=1;const q=$('#iq'+i);if(q)q.value=1;}
-  const t=$('#it'+i);if(t)t.value=itTotal(it)||'';updRemain();}
+  const t=$('#it'+i);if(t)t.value=itTotal(it)||'';updRemain();updQtyBtn(i);}
 function setTotal(i,v){const it=DRAFT.items[i];const tv=num(v);
+  it.tIn=tv;   /* نتذكر الإجمالي اللي كتبته، عشان زر «احسب الكمية» */
   if(it.qty===''||it.qty==null||!+it.qty){it.qty=1;const q=$('#iq'+i);if(q)q.value=1;}
   it.price=+(tv/(+it.qty||1)).toFixed(4);
-  const u=$('#iu'+i);if(u)u.value=it.price||'';updRemain();}
+  const u=$('#iu'+i);if(u)u.value=it.price||'';updRemain();updQtyBtn(i);}
+/* كتبت الإجمالي ثم غيّرت سعر الحبة؟ نعرض عليك الكمية اللي تطلع من القسمة */
+function qtyCalc(i){
+  const it=(DRAFT.items||[])[i];if(!it)return null;
+  const t=+it.tIn||0,p=+it.price||0;
+  if(!(t>0&&p>0))return null;
+  if(Math.abs(t-itTotal(it))<=EPS)return null;
+  const q=+(t/p).toFixed(4);
+  if(!(q>0)||Math.abs(q-(+it.qty||1))<0.0001)return null;
+  return {q,t};}
+function qtyBtnHtml(i){
+  const c=qtyCalc(i);if(!c)return '';
+  return `<button class="btn small ghost" onclick="applyQty(${i})">احسب الكمية: ${c.q} (إجمالي ${money(c.t)})</button>`;}
+function updQtyBtn(i){const el=$('#qb'+i);if(el)el.innerHTML=qtyBtnHtml(i);}
+function applyQty(i){
+  const it=DRAFT.items[i];const c=qtyCalc(i);if(!c)return;
+  it.qty=c.q;delete it.tIn;
+  const q=$('#iq'+i);if(q)q.value=c.q;
+  const t=$('#it'+i);if(t)t.value=itTotal(it)||'';
+  updRemain();updQtyBtn(i);toast('حسبت الكمية: '+c.q);}
 function fillRest(i){const D=DRAFT;const others=(D.items||[]).reduce((n,it,k)=>k===i?n:n+itTotal(it),0);
   const rest=+((+D.amount||0)-others).toFixed(2);
   if(rest<=0){toast('ما بقي شي من مبلغ العملية');return;}
@@ -1249,14 +1291,20 @@ function fillRest(i){const D=DRAFT;const others=(D.items||[]).reduce((n,it,k)=>k
 /* فروق الكسور العشرية تخلي 114.97 تطلع أكبر من 114.97. أي فرق أقل من نصف هللة = تساوي */
 const EPS=0.005;
 const overBy=(tot,amt)=>(tot-amt>EPS)?tot-amt:0;
-function remainText(tot,amt){
+function remainText(tot,amt,ok){
   const over=overBy(tot,amt);
+  if(over&&ok)return `مجموع المنتجات ${money(tot)}، والمدفوع ${money(amt)}. خصم البائع ${money(over)}`;
   if(over)return `مجموع المنتجات ${money(tot)} أكبر من مبلغ العملية ${money(amt)} بـ ${money(over)}`;
   const rem=amt-tot;
   if(rem<=EPS)return `مجموع المنتجات ${money(tot)}، ويساوي مبلغ العملية بالضبط`;
   return `مجموع المنتجات ${money(tot)}، والمتبقي من مبلغ العملية ${money(rem)}`;}
 function updRemain(){const el=$('#remain');if(!el)return;const tot=itemsTotal(DRAFT.items);const amt=+DRAFT.amount||0;
-  el.textContent=remainText(tot,amt);el.classList.toggle('bad',!!overBy(tot,amt));}
+  const over=overBy(tot,amt);
+  el.textContent=remainText(tot,amt,DRAFT.shopDisc);
+  el.classList.toggle('bad',!!over&&!DRAFT.shopDisc);
+  el.classList.toggle('ok',!!over&&!!DRAFT.shopDisc);
+  const box=$('#discBox');if(box)box.hidden=!over;
+  const lbl=$('#discLbl');if(lbl&&over)lbl.textContent='البائع سوّى لي خصم '+money(over);}
 function locUrl(l){return l.url||('https://www.google.com/maps?q='+l.lat+','+l.lng);}
 function extrasHtml(D){
   let x=`<div class="extras">`;
@@ -1630,7 +1678,10 @@ function saveDraft(){
   if(D.type==='purchase'&&D.last4&&!/^\d{4}$/.test(D.last4)){toast('آخر أرقام البطاقة لازم تكون ٤ أرقام');return;}
   const its=(D.items||[]).filter(it=>(it.name||'').trim()||+it.price>0).map(it=>({name:(it.name||'').trim(),qty:+it.qty||1,price:+it.price||0,discount:!!it.discount,cat:it.cat||''}));
   if(its.some(it=>!it.name)){toast('اكتب اسم كل منتج أو احذف السطر الفاضي');return;}
-  if(overBy(itemsTotal(its),+D.amount||0)){toast('مجموع المنتجات أكبر من مبلغ العملية');return;}
+  const over=overBy(itemsTotal(its),+D.amount||0);
+  if(over&&!D.shopDisc){
+    if(!confirm(`مجموع المنتجات أكبر من المدفوع بـ ${money(over)}. هذا خصم من البائع؟\nموافق: أحفظها وأسجل الخصم. إلغاء: أرجع أعدّل الأسعار.`))return;
+    D.shopDisc=true;}
   /* غيّر اسم محل معروف: محل جديد ولا تعديل اسم المحل نفسه؟ */
   const matched=D.matchedId?merchantById(D.matchedId):null;
   const newName=(D.merchantName||'').trim();
@@ -1708,6 +1759,7 @@ function finishSave(mode,its){
     methodId,card,last4,methodRaw:D.methodRaw||'',date:D.date,time:D.time||'',hash:D.hash||'',text:D.text||'',tplId:D.tplId||'',createdAt:old?old.createdAt:Date.now(),
     category:D.category||'',
     orig:D.orig||null,linkId:D.linkId||'',manual:!!D.manual,
+    shopDisc:(D.shopDisc&&overBy(itemsTotal(its),+D.amount||0))?+overBy(itemsTotal(its),+D.amount||0).toFixed(2):0,
     note:(D.note||'').trim()||'',loc:D.loc||null,images:(D.images||[]).slice(),cities:(D.cities||[]).slice(),items:its,
     projects:(showProjRow(D.type)?(D.projects||[]):(old?txProjects(old):[])).filter(id=>projById(id)),
     shares:old&&old.shares?old.shares:undefined};
@@ -2617,6 +2669,8 @@ function methodDoc(){return `<ol class="doc">
   <li>البنك الواحد ممكن تكون له أكثر من صيغة رسائل (محلي، دولي، إنترنت). التطبيق يجرب كل الصيغ ويختار اللي تطابق أكثر حقول. و«علّمني من جديد» يضيف صيغة جديدة افتراضياً، ويبدّل القديمة فقط إذا اخترت ذلك، وما يضيّع منتجات العملية ولا ملاحظتها ولا صورها.</li>
   <li>إذا رسالة البنك ما فيها رقم البطاقة والبنك عنده بطاقة وحدة محفوظة، تنحط تلقائياً مع شارة توضح إنها اقتراح لا قراءة.</li>
   <li>كود المنتجات اللي تلصقه ما يمس أي حساب: يُقرأ ويُعرض عليك بمجموعه ومقارنته بمبلغ العملية قبل الإضافة، وما ينضاف إلا بضغطتك. والتصنيف في الكود يُقبل فقط إذا كان موجوداً في تصنيفاتك، وإلا يُتجاهل ويُنبّهك.</li>
+  <li>في سطر المنتج: الكمية × سعر الحبة = الإجمالي دائماً. فإذا كتبت الكمية وسعر الحبة طلع الإجمالي، وإذا كتبت الكمية والإجمالي طلع سعر الحبة. وإذا كتبت الإجمالي ثم سعر الحبة ولم تكتب الكمية، يظهر زر «احسب الكمية» يعرض عليك الناتج (الإجمالي ÷ سعر الحبة) وما ينفّذ إلا بضغطتك.</li>
+  <li>إذا كان مجموع المنتجات أكبر من المدفوع، يسألك: هل هذا خصم من البائع؟ فإذا أكدت، تبقى المنتجات بأسعارها الأصلية ويُسجَّل الفرق باسم «خصم البائع». والمحسوب عليك في المصروف والإحصائيات هو <b>المدفوع</b> وحده. وتوزيع التصنيفات يكون بنسبة كل تصنيف من مجموع المنتجات مضروبة في المدفوع، فالخصم ينقسم على التصنيفات كلها بالنسبة نفسها.</li>
   <li>مجموع المنتجات يُقارن بمبلغ العملية بهامش نصف هللة، فالفرق الناتج عن كسور الجمع ما يُعتبر زيادة. وإذا تساويا يقول لك «يساوي مبلغ العملية بالضبط».</li>
   <li>الاسم الخام في الرسالة يكون لمحل واحد عادةً، فإذا حوّلت رسالة لمحل ثانٍ يسألك: محلان مختلفان بنفس اسم الرسالة (فيبقى الاسم مربوطاً بالاثنين)، أو الاسم ينتقل للجديد وحده. وإذا صار الاسم عند أكثر من محل، التطبيق يختار <b>الأكثر استخداماً بهذا الاسم الخام تحديداً</b> ثم الأحدث به، ثم الأكثر استخداماً عموماً. ويعرض لك البقية لتغيّره، ولا يحذف ارتباط أي محل من ورايك. ولما ينتقل الاسم لمحل ثانٍ بطلبك، ينشال من المحل الأول من المطابقة ومن العرض في الإعدادات معاً، فما يبقى ربط ظاهر بلا أثر.</li>
   <li>لو لصقت رسالة محفوظة من قبل بنصها، يسألك تأكيداً قبل الحفظ ويذكر تاريخها ومبلغها، لأنها بتنحسب مرتين.</li>
@@ -2847,6 +2901,7 @@ function printTx(id){
   ${kv('البطاقة',[CARDS[t.card],t.last4?'•••• '+t.last4:''].filter(Boolean).join(' '))}${kv('المدينة',(t.cities||[]).join('، '))}</div>`;
   if(its.length)x+=`<h2>المنتجات</h2><table><tr><th>المنتج</th><th class="num">الكمية</th><th class="num">سعر الحبة</th><th class="num">المجموع</th></tr>
     ${its.map(i=>`<tr><td>${h(i.name)}${i.discount?' <span class="chip">خصم</span>':''}</td><td class="num">${i.qty}</td><td class="num">${money(i.price)}</td><td class="num">${money(i.qty*i.price)}</td></tr>`).join('')}
+    ${+t.shopDisc>0?`<tr><td colspan="3">خصم البائع</td><td class="num">−${money(t.shopDisc)}</td></tr>`:''}
     <tr><td><b>مجموع المنتجات</b></td><td></td><td></td><td class="num"><b>${money(tot)}</b></td></tr>
     ${tot<t.amount-0.001?`<tr><td>غير مفصّل</td><td></td><td></td><td class="num">${money(t.amount-tot)}</td></tr>`:''}</table>`;
   if(t.note)x+=`<h2>ملاحظة</h2><div class="note">${h(t.note)}</div>`;
