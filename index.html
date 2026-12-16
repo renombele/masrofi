@@ -1234,9 +1234,17 @@ function splitNote(D){
   for(const i of its){const v=itTotal(i);if(v<=0)continue;used+=v;m.set(i.cat,(m.get(i.cat)||0)+v);}
   if(!m.size)return '';
   const f=used>amt&&used?amt/used:1;
+  for(const [k,v] of m)m.set(k,v*f);
+  /* الباقي يروح لتصنيف العملية، وإذا كان نفس تصنيف منتج فهما واحد لا اثنان */
+  const main=D.category||'بدون تصنيف';
   const rest=Math.max(0,amt-Math.min(used,amt));
-  const parts=[...m].map(([c,v])=>`${h(c)} ${money(v*f)}`).join('، ');
-  return `<div class="splitnote">هذي العملية بتنقسم في الإحصائيات والتصفية: ${parts}${rest>0.004?`، والباقي ${money(rest)} تحت تصنيف العملية «${h(D.category||'بدون تصنيف')}»`:''}.</div>`;}
+  if(rest>0.004){
+    let key=main;
+    for(const k of m.keys())if(norm(k)===norm(main)){key=k;break;}
+    m.set(key,(m.get(key)||0)+rest);}
+  if(m.size<2)return '';   /* كلها تحت تصنيف واحد، فما فيه انقسام */
+  const parts=[...m].map(([c,v])=>`${h(c)} ${money(v)}`).join('، ');
+  return `<div class="splitnote">هذي العملية بتنقسم في الإحصائيات والتصفية: ${parts}.</div>`;}
 function itemMenu(i){
   const it=DRAFT.items[i];const el=$('#modal');
   el.innerHTML=`<div class="msheet"><h2>${h(it.name||'منتج')}</h2>
@@ -1676,7 +1684,9 @@ function saveDraft(){
     D.dupOK=true;}
   if(!D.date){toast('حدد التاريخ');return;}
   if(D.type==='purchase'&&D.last4&&!/^\d{4}$/.test(D.last4)){toast('آخر أرقام البطاقة لازم تكون ٤ أرقام');return;}
-  const its=(D.items||[]).filter(it=>(it.name||'').trim()||+it.price>0).map(it=>({name:(it.name||'').trim(),qty:+it.qty||1,price:+it.price||0,discount:!!it.discount,cat:it.cat||''}));
+  const its=(D.items||[]).filter(it=>(it.name||'').trim()||+it.price>0).map(it=>({name:(it.name||'').trim(),qty:+it.qty||1,price:+it.price||0,discount:!!it.discount,
+    /* تصنيف المنتج اللي يساوي تصنيف العملية ما يقسّم شي، فنشيله ونخلي العملية وحدة */
+    cat:(it.cat&&norm(it.cat)===norm(D.category||''))?'':(it.cat||'')}));
   if(its.some(it=>!it.name)){toast('اكتب اسم كل منتج أو احذف السطر الفاضي');return;}
   const over=overBy(itemsTotal(its),+D.amount||0);
   if(over&&!D.shopDisc){
@@ -2262,15 +2272,20 @@ function priceTags(r){
   if(r.seller)t.push(`<span class="raw">البائع: ${h(r.seller)}</span>`);
   return t.join(' ');}
 function vPrices(){
-  const q=norm(PQ).trim();
-  const gs=priceGroups().filter(g=>!q||q.split(/\s+/).every(w=>norm([g.name,...g.rows.map(r=>r.store)].join(' ')).includes(w)));
   let x=`<div class="searchbar"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-  <input type="search" placeholder="ابحث في المنتجات أو المتاجر" value="${h(PQ)}" oninput="PQ=this.value;clearTimeout(vPrices.t);vPrices.t=setTimeout(render,250)">
+  <input id="pq" type="search" enterkeyhint="search" placeholder="ابحث في المنتجات أو المتاجر" value="${h(PQ)}" oninput="PQ=this.value;clearTimeout(vPrices.t);vPrices.t=setTimeout(renderPricesBody,200)">
   ${PQ?'<button class="x" aria-label="مسح البحث" onclick="PQ=\'\';render()">✕</button>':''}</div>
   <section class="block"><h2>الأسعار</h2><p class="note">احفظ سعر أي منتج ورابطه، وتابع تغيّره، وقارن بين المتاجر. التحديث يدوي، والرابط ينفتح بضغطة.</p>
-  <button class="btn" onclick="priceForm()">+ أضف منتجاً</button></section>`;
-  if(!gs.length)return x+(pRows().length?'<section class="block"><p class="note">ما فيه نتائج للبحث.</p></section>':'');
-  x+='<section class="block">';
+  <button class="btn" onclick="priceForm()">+ أضف منتجاً</button></section>
+  <div id="pres">${pricesBody()}</div>`;
+  return x;}
+/* نعيد بناء النتائج فقط، عشان ما تنغلق لوحة المفاتيح مع كل حرف */
+function renderPricesBody(){const el=$('#pres');if(el)el.innerHTML=pricesBody();}
+function pricesBody(){
+  const q=norm(PQ).trim();
+  const gs=priceGroups().filter(g=>!q||q.split(/\s+/).every(w=>norm([g.name,...g.rows.map(r=>r.store)].join(' ')).includes(w)));
+  if(!gs.length)return pRows().length?'<section class="block"><p class="note">ما فيه نتائج للبحث.</p></section>':'';
+  let x='<section class="block">';
   for(const g of gs){
     const multi=g.rows.length>1;const d=priceDelta(g.best);
     x+=`<button class="tx" onclick="openPriceGroup('${h(g.key).replace(/'/g,"\\'")}')"><span class="tn">${h(g.name)}
@@ -2669,6 +2684,7 @@ function methodDoc(){return `<ol class="doc">
   <li>البنك الواحد ممكن تكون له أكثر من صيغة رسائل (محلي، دولي، إنترنت). التطبيق يجرب كل الصيغ ويختار اللي تطابق أكثر حقول. و«علّمني من جديد» يضيف صيغة جديدة افتراضياً، ويبدّل القديمة فقط إذا اخترت ذلك، وما يضيّع منتجات العملية ولا ملاحظتها ولا صورها.</li>
   <li>إذا رسالة البنك ما فيها رقم البطاقة والبنك عنده بطاقة وحدة محفوظة، تنحط تلقائياً مع شارة توضح إنها اقتراح لا قراءة.</li>
   <li>كود المنتجات اللي تلصقه ما يمس أي حساب: يُقرأ ويُعرض عليك بمجموعه ومقارنته بمبلغ العملية قبل الإضافة، وما ينضاف إلا بضغطتك. والتصنيف في الكود يُقبل فقط إذا كان موجوداً في تصنيفاتك، وإلا يُتجاهل ويُنبّهك.</li>
+  <li>تصنيف المنتج اللي يساوي تصنيف العملية ما يقسّم شيئاً، فيُحذف عند الحفظ ويبقى المنتج تحت تصنيف العملية. ولا يظهر تنبيه «هذي العملية بتنقسم» إلا إذا كانت فعلاً تحت أكثر من تصنيف مختلف، والباقي يُضم لتصنيف العملية لا يُعرض منفصلاً عنه.</li>
   <li>في سطر المنتج: الكمية × سعر الحبة = الإجمالي دائماً. فإذا كتبت الكمية وسعر الحبة طلع الإجمالي، وإذا كتبت الكمية والإجمالي طلع سعر الحبة. وإذا كتبت الإجمالي ثم سعر الحبة ولم تكتب الكمية، يظهر زر «احسب الكمية» يعرض عليك الناتج (الإجمالي ÷ سعر الحبة) وما ينفّذ إلا بضغطتك.</li>
   <li>إذا كان مجموع المنتجات أكبر من المدفوع، يسألك: هل هذا خصم من البائع؟ فإذا أكدت، تبقى المنتجات بأسعارها الأصلية ويُسجَّل الفرق باسم «خصم البائع». والمحسوب عليك في المصروف والإحصائيات هو <b>المدفوع</b> وحده. وتوزيع التصنيفات يكون بنسبة كل تصنيف من مجموع المنتجات مضروبة في المدفوع، فالخصم ينقسم على التصنيفات كلها بالنسبة نفسها.</li>
   <li>مجموع المنتجات يُقارن بمبلغ العملية بهامش نصف هللة، فالفرق الناتج عن كسور الجمع ما يُعتبر زيادة. وإذا تساويا يقول لك «يساوي مبلغ العملية بالضبط».</li>
