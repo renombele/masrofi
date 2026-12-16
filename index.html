@@ -1074,7 +1074,7 @@ function itemsHtml(D){
   <label class="radio" id="discBox" ${overBy(tot,+D.amount||0)?'':'hidden'}>
     <input type="checkbox" ${D.shopDisc?'checked':''} onchange="DRAFT.shopDisc=this.checked;render()">
     <span id="discLbl">البائع سوّى لي خصم ${money(overBy(tot,+D.amount||0))}</span></label>
-  ${overBy(tot,+D.amount||0)?`<p class="note">علّم عليها إذا كتبت أسعار المنتجات كما هي والبائع خصم لك عند الدفع. المنتجات تبقى بأسعارها الأصلية، والمحسوب عليك في المصروف هو المدفوع فقط (${money(+D.amount||0)}).</p>`:''}
+  <p class="note" id="discNote" ${overBy(tot,+D.amount||0)?'':'hidden'}>${discNoteText(+D.amount||0)}</p>
   ${splitNote(D)}</div>`;}
 /* ===== كود المنتجات: تنسخه من الشات وتلصقه هنا =====
    السطر: الاسم | الكمية | سعر الحبة | التصنيف | خصم
@@ -1306,13 +1306,15 @@ function remainText(tot,amt,ok){
   const rem=amt-tot;
   if(rem<=EPS)return `مجموع المنتجات ${money(tot)}، ويساوي مبلغ العملية بالضبط`;
   return `مجموع المنتجات ${money(tot)}، والمتبقي من مبلغ العملية ${money(rem)}`;}
+const discNoteText=amt=>`علّم عليها إذا كتبت أسعار المنتجات كما هي والبائع خصم لك عند الدفع. المنتجات تبقى بأسعارها الأصلية، والمحسوب عليك في المصروف هو المدفوع فقط (${money(amt)}).`;
 function updRemain(){const el=$('#remain');if(!el)return;const tot=itemsTotal(DRAFT.items);const amt=+DRAFT.amount||0;
   const over=overBy(tot,amt);
   el.textContent=remainText(tot,amt,DRAFT.shopDisc);
   el.classList.toggle('bad',!!over&&!DRAFT.shopDisc);
   el.classList.toggle('ok',!!over&&!!DRAFT.shopDisc);
   const box=$('#discBox');if(box)box.hidden=!over;
-  const lbl=$('#discLbl');if(lbl&&over)lbl.textContent='البائع سوّى لي خصم '+money(over);}
+  const lbl=$('#discLbl');if(lbl&&over)lbl.textContent='البائع سوّى لي خصم '+money(over);
+  const nt=$('#discNote');if(nt){nt.hidden=!over;if(over)nt.textContent=discNoteText(amt);}}
 function locUrl(l){return l.url||('https://www.google.com/maps?q='+l.lat+','+l.lng);}
 function extrasHtml(D){
   let x=`<div class="extras">`;
@@ -1786,7 +1788,7 @@ function editTx(id){const t=S.txns.find(x=>x.id===id);if(!t)return;const m=merch
   DRAFT={id:t.id,bankId:t.bankId,type:t.type,tplId:t.tplId,amount:t.amount,currency:t.currency,merchantRaw:t.merchantRaw,merchantClean:cleanMerchant(t.merchantRaw||''),
     merchantStatus:'exact',matchedId:t.merchantId,options:[],merchantName:m?m.name:'',category:txCat(t),methodRaw:t.methodRaw,methodId:t.methodId,methodMatched:true,card:t.card||'',last4:t.last4||'',createdAt:t.createdAt,
     date:t.date,time:t.time,dateFromPaste:false,timeFromPaste:false,hash:t.hash,text:t.text,dup:null,ambiguous:false,own:!!(m&&m.own),
-    orig:t.orig||null,linkId:t.linkId||'',manual:!!t.manual,note:t.note?t.note:null,loc:t.loc||null,images:(t.images||[]).slice(),cities:(t.cities||[]).slice(),items:(t.items||[]).map(o=>Object.assign({},o)),projects:txProjects(t).slice()};go('review');}
+    orig:t.orig||null,shopDisc:+t.shopDisc>0,linkId:t.linkId||'',manual:!!t.manual,note:t.note?t.note:null,loc:t.loc||null,images:(t.images||[]).slice(),cities:(t.cities||[]).slice(),items:(t.items||[]).map(o=>Object.assign({},o)),projects:txProjects(t).slice()};go('review');}
 
 /* ---------------- السجل ---------------- */
 const sortTx=(a,b)=>(effDate(b)+b.time).localeCompare(effDate(a)+a.time)||b.createdAt-a.createdAt;
